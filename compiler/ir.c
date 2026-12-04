@@ -294,7 +294,7 @@ static void gen_stmt_one(const AstNode *item, IrState *state) {
         char *step_label = new_label(state, "L_for_step_");
         char *end = new_label(state, "L_end_for_");
         emit("%s:", start);
-        if (condition_node) {
+        if (condition_node && condition_node->kind != AST_EMPTY) {
             char *condition = gen_expr(condition_node, state);
             emit("ifFalse %s goto %s", condition, end);
             free(condition);
@@ -304,7 +304,7 @@ static void gen_stmt_one(const AstNode *item, IrState *state) {
         gen_stmt_one(body, state);
         state->loop = loop.parent;
         emit("%s:", step_label);
-        if (step) {
+        if (step && step->kind != AST_EMPTY) {
             char *value = gen_expr(step, state);
             free(value);
         }
