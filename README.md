@@ -13,7 +13,7 @@ A compiler project for a defined subset of C. It combines a Flex lexer, Bison pa
 - Parser driver with syntax diagnostics, AST JSON output (`--ast`), TAC output (`--tac` or `--ir`), and statement-level error recovery that can report multiple malformed statements in one function
 - AST nodes for declarations, functions, blocks, control flow, and expressions
 - Initial semantic checks for undeclared identifiers, same-scope redeclarations, invalid function calls, return-type errors, and `break`/`continue` used outside loops
-- Three-address code generation for supported expressions, assignments, calls, returns, branches, and loops
+- Three-address code generation for supported expressions, assignments, calls, returns, branches, and loops, with nearest-loop `break` targets and correct `continue` targets for `while`, `do-while`, and `for`
 - TAC optimizer with basic-block/CFG construction, local constant folding, constant propagation, and dead temporary elimination; end-to-end `compiler_pipeline.py` supports `-O0` and `-O1`
 - Explainable Python heuristic diagnosis enriched with compiler semantic findings (undeclared names and same-scope redeclarations), including typo hints only when a single declared name is the uniquely closest match; ambiguous matches are explained without guessing
 - Conservative repair candidate generation
@@ -21,7 +21,7 @@ A compiler project for a defined subset of C. It combines a Flex lexer, Bison pa
 - Flask JSON API and browser UI
 - Automated lexer, parser, diagnosis, repair-validation, and API tests
 
-The parser is not a complete ISO C parser. TAC is an educational intermediate representation, not machine code. Some C constructs and control-flow details (including full pointer/array semantics and precise `break`/`continue` target resolution) are not yet supported. Diagnosis rules remain heuristics and can miss errors or report false positives. A repair is applied by the API only when the compiler executable is available and accepts the candidate; all changes should still be reviewed.
+The parser is not a complete ISO C parser. TAC is an educational intermediate representation, not machine code. Some C constructs and control-flow details (including full pointer/array semantics) are not yet supported. Diagnosis rules remain heuristics and can miss errors or report false positives. A repair is applied by the API only when the compiler executable is available and accepts the candidate; all changes should still be reviewed.
 
 ## Requirements
 
@@ -133,7 +133,7 @@ If a candidate fails parsing or semantic analysis, the API preserves the origina
 ## Next development milestones
 
 1. Build basic blocks and implement constant folding, propagation, and dead-code elimination over TAC.
-2. Resolve loop-control targets and expand TAC coverage for more C constructs.
+2. Expand TAC coverage for more C constructs and improve expression semantics.
 3. Expand parser-aware repair rules and improve source-range tracking.
 4. Evaluate detection accuracy, successful repairs, and false-fix rate.
 
