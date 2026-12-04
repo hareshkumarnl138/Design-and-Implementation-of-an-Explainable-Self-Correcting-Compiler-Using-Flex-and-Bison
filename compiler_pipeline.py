@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("-O0", dest="optimization", action="store_const", const=0,
                       help="emit raw TAC without optimization (default)")
     mode.add_argument("-O1", dest="optimization", action="store_const", const=1,
-                      help="apply local TAC optimizations")
+                      help="apply global CFG data-flow optimizations")
     parser.set_defaults(optimization=0)
     parser.add_argument("--compiler", type=Path, default=DEFAULT_COMPILER,
                         help="path to the compiled Flex/Bison parser")
