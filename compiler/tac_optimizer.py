@@ -37,7 +37,7 @@ class BasicBlock:
 
 
 DECLARATION = re.compile(r"^#\s*declare\s+.+?\s+([A-Za-z_]\w*)\s*$")
-ADDRESS_OF = re.compile(r"=\s*&\s*([A-Za-z_]\w*)\b")
+ADDRESS_OF = re.compile(r"(?:^\s*|=\s*|[,(]\s*)&\s*([A-Za-z_]\w*)\b")
 
 
 @dataclass
