@@ -202,6 +202,67 @@ class ParserTests(unittest.TestCase):
         self.assertIn("# Three-address code (TAC)", output)
         self.assertIn("# break", output)
 
+
+    def test_cfg_return_branch_does_not_leak_uninitialized_path(self):
+        source = "int main(int flag) { int value; if (flag) { value = 10; } else { return 0; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_cfg_return_before_assignment_makes_later_path_safe(self):
+        source = "int main(int flag) { int value; if (flag) return 0; value = 10; return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_cfg_break_path_before_assignment_is_reported(self):
+        source = "int main(int flag) { int value; while (1) { if (flag) break; value = 10; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_cfg_assignment_before_unconditional_break_is_definite(self):
+        source = "int main(void) { int value; while (1) { value = 10; break; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_cfg_for_loop_break_path_is_merged_with_loop_iterations(self):
+        source = "int main(int flag) { int value; for (;;) { if (flag) break; value = 10; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_cfg_continue_path_reaches_do_while_condition(self):
+        source = "int main(int flag) { int value; do { if (flag) continue; value = 10; } while (0); return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_cfg_nested_loop_break_does_not_exit_outer_loop(self):
+        source = "int main(void) { int value; while (1) { while (1) { break; } value = 10; break; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_cfg_short_circuit_rhs_assignment_is_not_definite(self):
+        source = "int main(int flag) { int value; flag && (value = 10); return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_cfg_unreachable_read_after_return_is_ignored(self):
+        source = "int main(void) { int value; return 0; return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_cfg_global_variables_start_initialized(self):
+        source = "int global_value; int main(void) { return global_value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
     def test_break_outside_loop_is_semantic_error(self):
         result = self.run_parser("int main(void) { break; return 0; }")
         self.assertNotEqual(result.returncode, 0)
