@@ -14,7 +14,7 @@ A compiler project for a defined subset of C. It combines a Flex lexer, Bison pa
 - AST nodes for declarations, functions, blocks, control flow, and expressions
 - Initial semantic checks for undeclared identifiers, same-scope redeclarations, invalid function calls, return-type errors, and `break`/`continue` used outside loops
 - Three-address code generation for supported expressions, assignments, calls, returns, branches, and loops, with nearest-loop `break` targets and correct `continue` targets for `while`, `do-while`, and `for`
-- TAC optimizer with per-function CFG construction, global constant propagation/folding across blocks, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination; end-to-end `compiler_pipeline.py` supports `-O0` and `-O1`
+- TAC optimizer with per-function CFG construction, global constant propagation/folding across blocks, decimal scientific-float and C integer-base literal support, arithmetic/comparison/bitwise/logical operator folding, unary folding, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination; end-to-end `compiler_pipeline.py` supports `-O0` and `-O1`
 - Explainable Python heuristic diagnosis enriched with compiler semantic findings (undeclared names and same-scope redeclarations), including typo hints only when a single declared name is the uniquely closest match; ambiguous matches are explained without guessing
 - Conservative repair candidate generation
 - Compiler-backed validation of repair candidates using the Flex/Bison parser and semantic pass
@@ -187,3 +187,16 @@ The parser now builds a per-function control-flow graph and runs a forward *must
 - For initializer declarations retain loop-local scope.
 
 The analysis reports SEM013 only after the fixed point has converged and only for reachable reads. It is still scoped to tracked scalar identifier bindings in the supported C subset; pointer aliasing, array-element granularity, volatile/atomic side effects, and full ISO C expression sequencing are outside its current model.
+
+
+### Extended TAC constant evaluation (Stage 3.2)
+
+The global optimizer now parses and folds additional C-subset constant forms:
+- Decimal floating literals with exponent notation and `f/F/l/L` suffixes, such as `3.14e-2f`.
+- Decimal, octal, hexadecimal, and binary integer literals, including common `U`, `L`, `LL`, and combined suffixes.
+- Arithmetic, comparison, bitwise (`& | ^ << >>`), and logical (`&& ||`) binary operators.
+- Unary logical-not, bitwise-not, unary plus, and unary minus.
+- Integer division and remainder use C-style truncation toward zero.
+- Constant replacement avoids quoted TAC string and character literals.
+
+The optimizer avoids folding division/remainder by zero, invalid shift counts, non-integer bitwise operands, unsupported literal formats, and non-finite floating results. This is still an educational C-subset evaluator rather than a complete implementation of all C integer conversion, overflow, floating precision, or target ABI rules.
