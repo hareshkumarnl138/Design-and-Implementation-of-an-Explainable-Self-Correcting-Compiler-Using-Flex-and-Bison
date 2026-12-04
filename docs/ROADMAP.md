@@ -18,7 +18,8 @@ Each step should finish with a successful build, passing tests, and a commit. CI
 | 12 | Resolve loop-control targets in TAC | Implemented nearest-loop `break` jumps and correct `continue` destinations for `while`, `do-while`, `for`, and nested loops; covered by parser integration tests |
 | 13 | Advanced semantic analysis: function signatures, argument count/type checking, and local initialization tracking | Implemented initial subset checks; uninitialized reads are warnings and function argument mismatches are errors |
 | 14 | Branch-aware definite-assignment analysis | Implemented conservative initialization-state merging for `if`/`else` and constant literal conditions |
-| 15 | Loop-aware definite-assignment analysis | Implemented `while` first-test effects, guaranteed first `do-while` body execution, `for` initializer/condition effects, conservative break handling, and `for`-initializer scope; full CFG analysis remains future work |
+| 15 | Loop-aware definite-assignment analysis | Implemented and superseded by the per-function CFG data-flow solver in Step 16 |
+| 16 | Full control-flow graph and definite-assignment data-flow analysis | Implemented per-function CFG construction, predecessor edges, reachability, fixed-point must-analysis, short-circuit expression branches, break, continue, and return path handling; pointer/array alias analysis remains future work |
 
 ## Build and test
 
@@ -50,4 +51,4 @@ The compiler subproject builds the standalone lexer and parser:
 
 ## Current limitations
 
-The grammar accepts a practical subset of C, not the full ISO C language. The parser builds an AST and performs scope-aware semantic checks, including function argument count/type validation and local initialization warnings. Pointer/array types, full C compatibility rules, and full CFG-based definite-assignment analysis and precise early-exit handling remain incomplete. TAC generation is educational and resolves `break` and `continue` to the nearest enclosing loop labels; some advanced C expression semantics are simplified. The Python diagnosis and repair rules are heuristics and are not substitutes for parser-aware validation. Compiler validation prevents an invalid candidate from being applied, but does not prove that a heuristic edit matches the programmer's intent.
+The grammar accepts a practical subset of C, not the full ISO C language. The parser builds an AST and performs scope-aware semantic checks, including function argument count/type validation and local initialization warnings. Pointer/array types, full C compatibility rules, and CFG-based definite-assignment analysis is implemented for tracked scalar identifiers in the supported C subset; pointer/array aliasing and full ISO C sequencing remain incomplete. TAC generation is educational and resolves `break` and `continue` to the nearest enclosing loop labels; some advanced C expression semantics are simplified. The Python diagnosis and repair rules are heuristics and are not substitutes for parser-aware validation. Compiler validation prevents an invalid candidate from being applied, but does not prove that a heuristic edit matches the programmer's intent.
