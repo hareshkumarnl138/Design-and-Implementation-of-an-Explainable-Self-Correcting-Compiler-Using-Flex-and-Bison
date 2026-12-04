@@ -1,16 +1,26 @@
-"""Basic-block construction and conservative optimization for textual TAC."""
+"""CFG-based global data-flow optimization for textual three-address code."""
 from __future__ import annotations
+
 import argparse
 import re
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
-LABEL = re.compile(r"^(L[\w]*):$")
-BRANCH = re.compile(r"^(?:if(?:False)?\s+.+\s+goto|goto)\s+(L[\w]*)$")
-ASSIGN = re.compile(r"^([A-Za-z_]\w*)\s*=\s*(.+)$")
-BINARY = re.compile(r"^([A-Za-z_]\w*|-?\d+(?:\.\d+)?)\s*([+\-*\/%])\s*([A-Za-z_]\w*|-?\d+(?:\.\d+)?)$")
-NUMBER = re.compile(r"^-?(?:\d+(?:\.\d*)?|\.\d+)$")
-IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
+LABEL = re.compile(r"^(L[\\w]*):$")
+GOTO = re.compile(r"^goto\\s+(L[\\w]*)(?:\\s+#.*)?$")
+COND_BRANCH = re.compile(
+    r"^(if|ifFalse)\\s+(.+?)\\s+goto\\s+(L[\\w]*)(?:\\s+#.*)?$"
+)
+ASSIGN = re.compile(r"^([A-Za-z_]\\w*)\\s*=\\s*(.+)$")
+BINARY = re.compile(
+    r"^([A-Za-z_]\\w*|-?\\d+(?:\\.\\d+)?)\\s*"
+    r"(==|!=|<=|>=|<|>|[+\\-*\\/%])\\s*"
+    r"([A-Za-z_]\\w*|-?\\d+(?:\\.\\d+)?)$"
+)
+NUMBER = re.compile(r"^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$")
+IDENT = re.compile(r"\\b[A-Za-z_]\\w*\\b")
+TEMP = re.compile(r"^t\\d+$")
 
 
 @dataclass
@@ -18,45 +28,103 @@ class BasicBlock:
     name: str
     instructions: list[str] = field(default_factory=list)
     successors: list[str] = field(default_factory=list)
+    function_name: str = ""
 
 
 def _is_terminator(line: str) -> bool:
-    return line.startswith(("goto ", "if ", "ifFalse ", "return"))
+    return bool(
+        GOTO.match(line)
+        or COND_BRANCH.match(line)
+        or line.startswith("return")
+        or line.startswith("end function")
+    )
 
 
-def build_basic_blocks(lines: list[str]) -> list[BasicBlock]:
-    """Split TAC at labels and after control-flow terminators."""
-    leaders = {0}
-    for i, raw in enumerate(lines):
+def _build_segment(lines: list[str], function_name: str,
+                   next_block_number: int) -> tuple[list[BasicBlock], int]:
+    leaders = {0} if lines else set()
+    for index, raw in enumerate(lines):
         line = raw.strip()
         if not line:
             continue
-        if LABEL.match(line):
-            leaders.add(i)
-        if _is_terminator(line) and i + 1 < len(lines):
-            leaders.add(i + 1)
+        if LABEL.match(line) and index:
+            leaders.add(index)
+        if line.startswith("function ") and index:
+            leaders.add(index)
+        if _is_terminator(line) and index + 1 < len(lines):
+            leaders.add(index + 1)
+
     starts = sorted(leaders)
     blocks: list[BasicBlock] = []
-    for n, start in enumerate(starts):
-        end = starts[n + 1] if n + 1 < len(starts) else len(lines)
-        chunk = [x.strip() for x in lines[start:end] if x.strip()]
+    for position, start in enumerate(starts):
+        end = starts[position + 1] if position + 1 < len(starts) else len(lines)
+        chunk = [item.strip() for item in lines[start:end] if item.strip()]
         if not chunk:
             continue
         label = LABEL.match(chunk[0])
-        name = label.group(1) if label else f"B{len(blocks) + 1}"
-        blocks.append(BasicBlock(name, chunk))
-    label_to_block = {b.name: b.name for b in blocks if LABEL.match(b.instructions[0])}
-    for i, block in enumerate(blocks):
+        if label:
+            name = label.group(1)
+        else:
+            name = f"B{next_block_number}"
+            next_block_number += 1
+        blocks.append(BasicBlock(name, chunk, [], function_name))
+
+    label_to_block = {
+        block.name: block.name
+        for block in blocks
+        if block.instructions and LABEL.match(block.instructions[0])
+    }
+    for index, block in enumerate(blocks):
         last = block.instructions[-1]
-        branch = BRANCH.match(last)
+        branch = GOTO.match(last)
+        conditional = COND_BRANCH.match(last)
         if branch:
             target = label_to_block.get(branch.group(1))
             if target:
                 block.successors.append(target)
-            if last.startswith(("if ", "ifFalse ")) and i + 1 < len(blocks):
-                block.successors.append(blocks[i + 1].name)
-        elif not last.startswith("return") and i + 1 < len(blocks):
-            block.successors.append(blocks[i + 1].name)
+        elif conditional:
+            target = label_to_block.get(conditional.group(3))
+            if target:
+                block.successors.append(target)
+            if index + 1 < len(blocks):
+                block.successors.append(blocks[index + 1].name)
+        elif not last.startswith(("return", "end function")) and index + 1 < len(blocks):
+            block.successors.append(blocks[index + 1].name)
+    return blocks, next_block_number
+
+
+def build_basic_blocks(lines: list[str]) -> list[BasicBlock]:
+    """Split TAC into per-function basic blocks and build CFG successors."""
+    blocks: list[BasicBlock] = []
+    segment: list[str] = []
+    active_function = ""
+    next_block_number = 1
+    saw_function = False
+
+    def flush() -> None:
+        nonlocal segment, next_block_number, blocks, active_function
+        if segment:
+            built, next_block_number = _build_segment(
+                segment, active_function, next_block_number
+            )
+            blocks.extend(built)
+            segment = []
+
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("function "):
+            if segment:
+                flush()
+            saw_function = True
+            active_function = line[len("function "):].rstrip(":").strip()
+        segment.append(raw)
+        if line.startswith("end function"):
+            flush()
+            active_function = ""
+
+    flush()
+    if not saw_function and not blocks and lines:
+        blocks, _ = _build_segment(lines, "", next_block_number)
     return blocks
 
 
@@ -69,76 +137,330 @@ def _fold(left: str, op: str, right: str) -> str | None:
         return None
     a, b = float(left), float(right)
     try:
-        value = {"+": lambda: a + b, "-": lambda: a - b,
-                 "*": lambda: a * b, "/": lambda: a / b,
-                 "%": lambda: a % b}[op]()
-    except (ZeroDivisionError, KeyError):
+        if op == "+":
+            value = a + b
+        elif op == "-":
+            value = a - b
+        elif op == "*":
+            value = a * b
+        elif op == "/":
+            if b == 0:
+                return None
+            value = a / b
+        elif op == "%":
+            if b == 0:
+                return None
+            value = a % b
+        elif op == "==":
+            return "1" if a == b else "0"
+        elif op == "!=":
+            return "1" if a != b else "0"
+        elif op == "<":
+            return "1" if a < b else "0"
+        elif op == ">":
+            return "1" if a > b else "0"
+        elif op == "<=":
+            return "1" if a <= b else "0"
+        elif op == ">=":
+            return "1" if a >= b else "0"
+        else:
+            return None
+    except (ArithmeticError, ValueError):
+        return None
+    if not (float("-inf") < value < float("inf")):
         return None
     if value.is_integer():
         return str(int(value))
     return format(value, ".12g")
 
 
-def _uses(line: str) -> set[str]:
-    assigned = ASSIGN.match(line)
-    rhs = assigned.group(2) if assigned else line
-    return {name for name in IDENT.findall(rhs) if not name.startswith("L")}
+def _replace_constants(text: str, constants: dict[str, str]) -> str:
+    return IDENT.sub(lambda match: _value(match.group(0), constants), text)
+
+
+def _constant_truth(text: str) -> bool | None:
+    if not NUMBER.fullmatch(text.strip()):
+        return None
+    try:
+        return float(text.strip()) != 0.0
+    except ValueError:
+        return None
+
+
+def _transfer(block: BasicBlock, incoming: dict[str, str]) -> dict[str, str]:
+    constants = dict(incoming)
+    for raw in block.instructions:
+        line = raw.strip()
+        if not line or LABEL.match(line) or line.startswith("#"):
+            continue
+        assignment = ASSIGN.match(line)
+        if assignment:
+            target, rhs = assignment.groups()
+            rhs = _replace_constants(rhs, constants)
+            binary = BINARY.fullmatch(rhs)
+            if binary:
+                left, operator, right = binary.groups()
+                folded = _fold(left, operator, right)
+                rhs = folded if folded is not None else rhs
+            if "call " in rhs:
+                # Unknown calls may mutate globals or values reachable by alias.
+                constants.clear()
+                constants.pop(target, None)
+            elif NUMBER.fullmatch(rhs):
+                constants[target] = rhs
+            else:
+                constants.pop(target, None)
+            continue
+        if line.startswith("call "):
+            constants.clear()
+    return constants
+
+
+def _block_maps(blocks: list[BasicBlock]):
+    by_name = {block.name: block for block in blocks}
+    predecessors: dict[str, list[str]] = {block.name: [] for block in blocks}
+    for block in blocks:
+        for successor in block.successors:
+            if successor in predecessors:
+                predecessors[successor].append(block.name)
+    entries: dict[str, str] = {}
+    for block in blocks:
+        entries.setdefault(block.function_name, block.name)
+    return by_name, predecessors, set(entries.values())
+
+
+def _reachable(blocks: list[BasicBlock]) -> set[str]:
+    by_name, _, entries = _block_maps(blocks)
+    visited: set[str] = set()
+    queue = deque(entries)
+    while queue:
+        name = queue.popleft()
+        if name in visited or name not in by_name:
+            continue
+        visited.add(name)
+        queue.extend(by_name[name].successors)
+    return visited
+
+
+def _meet_constants(states: list[dict[str, str]]) -> dict[str, str]:
+    if not states:
+        return {}
+    common = dict(states[0])
+    for name, value in list(common.items()):
+        if any(state.get(name) != value for state in states[1:]):
+            common.pop(name, None)
+    return common
+
+
+def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
+    """Solve forward available-constant facts over the whole CFG to a fixed point."""
+    by_name, predecessors, entries = _block_maps(blocks)
+    reachable = _reachable(blocks)
+    in_states: dict[str, dict[str, str] | None] = {
+        block.name: ({} if block.name in entries else None) for block in blocks
+    }
+    out_states: dict[str, dict[str, str] | None] = {
+        block.name: None for block in blocks
+    }
+
+    changed = True
+    while changed:
+        changed = False
+        for block in blocks:
+            name = block.name
+            if name not in reachable:
+                continue
+            if name in entries:
+                incoming: dict[str, str] = {}
+            else:
+                available = [
+                    out_states[pred]
+                    for pred in predecessors[name]
+                    if pred in reachable and out_states[pred] is not None
+                ]
+                if not available:
+                    continue
+                incoming = _meet_constants(available)  # type: ignore[arg-type]
+            if in_states[name] != incoming:
+                in_states[name] = incoming
+                changed = True
+            outgoing = _transfer(block, incoming)
+            if out_states[name] != outgoing:
+                out_states[name] = outgoing
+                changed = True
+
+    for block in blocks:
+        incoming = in_states[block.name]
+        if block.name not in reachable or incoming is None:
+            continue
+        constants = dict(incoming)
+        rewritten: list[str] = []
+        for raw in block.instructions:
+            line = raw.strip()
+            if not line or LABEL.match(line) or line.startswith(("#", "function ", "end function")):
+                rewritten.append(raw)
+                continue
+            assignment = ASSIGN.match(line)
+            if assignment:
+                target, rhs = assignment.groups()
+                rhs = _replace_constants(rhs, constants)
+                binary = BINARY.fullmatch(rhs)
+                if binary:
+                    left, operator, right = binary.groups()
+                    folded = _fold(left, operator, right)
+                    if folded is not None:
+                        rhs = folded
+                rewritten.append(f"{target} = {rhs}")
+                if "call " in rhs:
+                    constants.clear()
+                    constants.pop(target, None)
+                elif NUMBER.fullmatch(rhs):
+                    constants[target] = rhs
+                else:
+                    constants.pop(target, None)
+            else:
+                rewritten.append(_replace_constants(line, constants))
+                if line.startswith("call "):
+                    constants.clear()
+        block.instructions = rewritten
+
+
+def _simplify_constant_branches(blocks: list[BasicBlock]) -> bool:
+    changed = False
+    for block in blocks:
+        if not block.instructions:
+            continue
+        match = COND_BRANCH.match(block.instructions[-1].strip())
+        if not match:
+            continue
+        kind, condition, target = match.groups()
+        truth = _constant_truth(condition.strip())
+        if truth is None:
+            continue
+        take_branch = truth if kind == "if" else not truth
+        if take_branch:
+            block.instructions[-1] = f"goto {target}"
+        else:
+            block.instructions.pop()
+        changed = True
+    return changed
+
+
+def _remove_unreachable(blocks: list[BasicBlock]) -> list[BasicBlock]:
+    reachable = _reachable(blocks)
+    return [block for block in blocks if block.name in reachable]
+
+
+def _temp_uses(line: str) -> set[str]:
+    return {name for name in IDENT.findall(line) if TEMP.fullmatch(name)}
+
+
+def _instruction_def_use(line: str) -> tuple[set[str], set[str]]:
+    match = ASSIGN.match(line.strip())
+    if match:
+        target, rhs = match.groups()
+        defs = {target} if TEMP.fullmatch(target) else set()
+        return defs, _temp_uses(rhs)
+    return set(), _temp_uses(line)
+
+
+def _global_dead_temporary_elimination(blocks: list[BasicBlock]) -> None:
+    """Backward liveness over CFG; preserve call results with side effects."""
+    by_name = {block.name: block for block in blocks}
+    live_in = {block.name: set() for block in blocks}
+    live_out = {block.name: set() for block in blocks}
+    uses: dict[str, set[str]] = {}
+    definitions: dict[str, set[str]] = {}
+
+    for block in blocks:
+        block_use: set[str] = set()
+        block_def: set[str] = set()
+        for line in block.instructions:
+            defs, refs = _instruction_def_use(line)
+            block_use.update(refs - block_def)
+            block_def.update(defs)
+        uses[block.name] = block_use
+        definitions[block.name] = block_def
+
+    changed = True
+    while changed:
+        changed = False
+        for block in reversed(blocks):
+            outgoing: set[str] = set()
+            for successor in block.successors:
+                if successor in live_in:
+                    outgoing.update(live_in[successor])
+            incoming = uses[block.name] | (outgoing - definitions[block.name])
+            if outgoing != live_out[block.name] or incoming != live_in[block.name]:
+                live_out[block.name] = outgoing
+                live_in[block.name] = incoming
+                changed = True
+
+    for block in blocks:
+        live = set(live_out[block.name])
+        kept_reversed: list[str] = []
+        for line in reversed(block.instructions):
+            match = ASSIGN.match(line.strip())
+            if match and TEMP.fullmatch(match.group(1)):
+                target, rhs = match.groups()
+                has_call = "call " in rhs
+                has_index = "[" in rhs
+                if target not in live and not has_call and not has_index:
+                    continue
+                live.discard(target)
+                live.update(_temp_uses(rhs))
+                kept_reversed.append(line)
+            else:
+                _, refs = _instruction_def_use(line)
+                live.update(refs)
+                kept_reversed.append(line)
+        block.instructions = list(reversed(kept_reversed))
 
 
 def optimize_block(block: BasicBlock) -> BasicBlock:
-    """Apply local constant propagation/folding and dead temporary removal."""
+    """Retained single-block optimizer for callers needing local-only behavior."""
     constants: dict[str, str] = {}
     optimized: list[str] = []
     for line in block.instructions:
-        if LABEL.match(line) or line.startswith("#") or line.startswith(("function ", "end function")):
-            optimized.append(line)
-            continue
         match = ASSIGN.match(line)
         if not match:
             optimized.append(line)
             continue
         target, rhs = match.groups()
-        binary = BINARY.match(rhs)
+        rhs = _replace_constants(rhs, constants)
+        binary = BINARY.fullmatch(rhs)
         if binary:
-            left, op, right = binary.groups()
-            left, right = _value(left, constants), _value(right, constants)
-            folded = _fold(left, op, right)
-            rhs = folded if folded is not None else f"{left} {op} {right}"
-        elif IDENT.fullmatch(rhs):
-            rhs = _value(rhs, constants)
-        else:
-            rhs = IDENT.sub(lambda m: _value(m.group(0), constants), rhs)
-        if NUMBER.match(rhs):
+            left, operator, right = binary.groups()
+            folded = _fold(left, operator, right)
+            rhs = folded if folded is not None else rhs
+        optimized.append(f"{target} = {rhs}")
+        if NUMBER.fullmatch(rhs):
             constants[target] = rhs
         else:
             constants.pop(target, None)
-        optimized.append(f"{target} = {rhs}")
-
-    # Keep observable assignments; remove only unused compiler temporaries.
-    live: set[str] = set()
-    kept: list[str] = []
-    for line in reversed(optimized):
-        match = ASSIGN.match(line)
-        if match and match.group(1).startswith("t"):
-            target, rhs = match.groups()
-            if target not in live:
-                continue
-            live.discard(target)
-            live.update(_uses(rhs))
-        else:
-            live.update(_uses(line))
-        kept.append(line)
-    block.instructions = list(reversed(kept))
+    block.instructions = optimized
     return block
 
 
 def optimize_tac(text: str) -> tuple[str, list[BasicBlock]]:
+    """Run global constant propagation, branch pruning and dead-temp elimination."""
     lines = text.splitlines()
-    header = [line for line in lines if line.startswith("#")]
-    body = [line for line in lines if line.strip() and not line.startswith("#")]
-    blocks = [optimize_block(b) for b in build_basic_blocks(body)]
-    rendered = header + [line for block in blocks for line in block.instructions]
-    return "\n".join(rendered) + ("\n" if rendered else ""), blocks
+    blocks = build_basic_blocks(lines)
+
+    # Branch pruning can expose new unreachable blocks and new join facts.
+    for _ in range(max(2, len(blocks) + 1)):
+        before = [line for block in blocks for line in block.instructions]
+        _global_constant_propagation(blocks)
+        _simplify_constant_branches(blocks)
+        blocks = _remove_unreachable(blocks)
+        after = [line for block in blocks for line in block.instructions]
+        if after == before:
+            break
+        blocks = build_basic_blocks(after)
+
+    _global_dead_temporary_elimination(blocks)
+    rendered = [line for block in blocks for line in block.instructions]
+    return "\\n".join(rendered) + ("\\n" if rendered else ""), blocks
 
 
 def main() -> int:
@@ -148,6 +470,7 @@ def main() -> int:
     parser.add_argument("--blocks", action="store_true", help="print basic-block and CFG summary")
     args = parser.parse_args()
     import sys
+
     source = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8")
     optimized, blocks = optimize_tac(source)
     if args.output:
@@ -155,7 +478,7 @@ def main() -> int:
     else:
         sys.stdout.write(optimized)
     if args.blocks:
-        print("\n# Basic blocks and successors", file=sys.stderr)
+        print("\\n# Basic blocks and successors", file=sys.stderr)
         for block in blocks:
             print(f"{block.name}: {', '.join(block.successors) or '(exit)'}", file=sys.stderr)
     return 0
