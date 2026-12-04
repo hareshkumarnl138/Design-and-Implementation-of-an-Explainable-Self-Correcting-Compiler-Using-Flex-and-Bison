@@ -145,6 +145,63 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         self.assertIn(b"SEM013", result.stderr)
 
+
+    def test_do_while_body_assignment_is_definite(self):
+        source = "int main(int flag) { int value; do { value = 10; } while (flag); return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_do_while_break_before_assignment_keeps_warning(self):
+        source = "int main(int flag) { int value; do { if (flag) break; value = 10; } while (flag); return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_do_while_nested_break_does_not_count_as_outer_break(self):
+        source = "int main(int flag) { int value; do { while (flag) { break; } value = 10; } while (flag); return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_while_condition_side_effect_initializes_before_exit(self):
+        source = "int main(void) { int value; while ((value = 1)) { break; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_for_body_assignment_is_not_assumed_to_execute(self):
+        source = "int main(int flag) { int value; for (; flag; ) { value = 10; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_for_initializer_assignment_is_definite_after_loop(self):
+        source = "int main(int flag) { int value; for (value = 10; flag; value++) { } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_for_initializer_declaration_is_scoped_to_loop(self):
+        source = "int main(void) { for (int index = 0; index < 2; index++) { } return index; }"
+        result = self.run_parser(source)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"SEM002", result.stderr)
+
+    def test_for_initializer_variable_is_visible_inside_loop(self):
+        source = "int main(void) { for (int index = 0; index < 2; index++) { int copy = index; } return 0; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM002", result.stderr)
+
+    def test_for_loop_with_all_optional_clauses_empty_builds_tac(self):
+        source = "int main(void) { for (;;) { break; } return 0; }"
+        result = self.run_parser(source, "--tac")
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        output = result.stdout.decode()
+        self.assertIn("# Three-address code (TAC)", output)
+        self.assertIn("# break", output)
+
     def test_break_outside_loop_is_semantic_error(self):
         result = self.run_parser("int main(void) { break; return 0; }")
         self.assertNotEqual(result.returncode, 0)
