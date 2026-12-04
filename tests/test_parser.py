@@ -75,6 +75,35 @@ class ParserTests(unittest.TestCase):
         self.assertIn(b"SEM008", result.stderr)
 
 
+    def test_function_call_argument_count_is_checked(self):
+        source = "int add(int left, int right) { return left + right; } int main(void) { return add(1); }"
+        result = self.run_parser(source)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"SEM011", result.stderr)
+
+    def test_function_call_argument_types_are_checked(self):
+        source = 'int take(int value) { return value; } int main(void) { return take("wrong"); }'
+        result = self.run_parser(source)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"SEM012", result.stderr)
+
+    def test_valid_function_call_signature_is_accepted(self):
+        source = "int add(int left, int right) { return left + right; } int main(void) { return add(2, 3); }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+
+    def test_uninitialized_local_read_is_reported_as_warning(self):
+        source = "int main(void) { int value; return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_assignment_initializes_local_variable(self):
+        source = "int main(void) { int value; value = 7; return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
     def test_break_outside_loop_is_semantic_error(self):
         result = self.run_parser("int main(void) { break; return 0; }")
         self.assertNotEqual(result.returncode, 0)
