@@ -6,9 +6,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct LoopTarget {
+    const char *break_label;
+    const char *continue_label;
+    struct LoopTarget *parent;
+} LoopTarget;
+
 typedef struct {
     unsigned temp;
     unsigned label;
+    LoopTarget *loop;
 } IrState;
 
 static void emit(const char *format, ...) {
@@ -245,7 +252,10 @@ static void gen_stmt_one(const AstNode *item, IrState *state) {
         emit("%s:", start);
         char *condition = gen_expr(child_at(item, 0), state);
         emit("ifFalse %s goto %s", condition, end);
+        LoopTarget loop = {end, start, state->loop};
+        state->loop = &loop;
         gen_stmt_one(child_at(item, 1), state);
+        state->loop = loop.parent;
         emit("goto %s", start);
         emit("%s:", end);
         free(condition);
@@ -256,12 +266,21 @@ static void gen_stmt_one(const AstNode *item, IrState *state) {
 
     case AST_DO_WHILE: {
         char *start = new_label(state, "L_do_");
+        char *condition_label = new_label(state, "L_do_condition_");
+        char *end = new_label(state, "L_end_do_");
         emit("%s:", start);
+        LoopTarget loop = {end, condition_label, state->loop};
+        state->loop = &loop;
         gen_stmt_one(child_at(item, 0), state);
+        state->loop = loop.parent;
+        emit("%s:", condition_label);
         char *condition = gen_expr(child_at(item, 1), state);
         emit("if %s goto %s", condition, start);
+        emit("%s:", end);
         free(condition);
         free(start);
+        free(condition_label);
+        free(end);
         break;
     }
 
@@ -280,7 +299,10 @@ static void gen_stmt_one(const AstNode *item, IrState *state) {
             emit("ifFalse %s goto %s", condition, end);
             free(condition);
         }
+        LoopTarget loop = {end, step_label, state->loop};
+        state->loop = &loop;
         gen_stmt_one(body, state);
+        state->loop = loop.parent;
         emit("%s:", step_label);
         if (step) {
             char *value = gen_expr(step, state);
@@ -295,11 +317,17 @@ static void gen_stmt_one(const AstNode *item, IrState *state) {
     }
 
     case AST_BREAK:
-        emit("# break (loop target resolution pending)");
+        if (state->loop && state->loop->break_label)
+            emit("goto %s # break", state->loop->break_label);
+        else
+            emit("# invalid break: no enclosing loop");
         break;
 
     case AST_CONTINUE:
-        emit("# continue (loop target resolution pending)");
+        if (state->loop && state->loop->continue_label)
+            emit("goto %s # continue", state->loop->continue_label);
+        else
+            emit("# invalid continue: no enclosing loop");
         break;
 
     case AST_EMPTY:
@@ -325,7 +353,7 @@ static void gen_stmt(const AstNode *node, IrState *state) {
 }
 
 void ir_generate(const AstNode *root) {
-    IrState state = {0, 0};
+    IrState state = {0, 0, NULL};
     puts("# Three-address code (TAC); temporaries are named t1, t2, ...");
     gen_stmt(root, &state);
 }
