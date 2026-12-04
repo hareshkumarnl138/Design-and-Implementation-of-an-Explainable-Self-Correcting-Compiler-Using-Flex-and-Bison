@@ -14,7 +14,7 @@ A compiler project for a defined subset of C. It combines a Flex lexer, Bison pa
 - AST nodes for declarations, functions, blocks, control flow, and expressions
 - Initial semantic checks for undeclared identifiers, same-scope redeclarations, invalid function calls, return-type errors, and `break`/`continue` used outside loops
 - Three-address code generation for supported expressions, assignments, calls, returns, branches, and loops, with nearest-loop `break` targets and correct `continue` targets for `while`, `do-while`, and `for`
-- TAC optimizer with basic-block/CFG construction, local constant folding, constant propagation, and dead temporary elimination; end-to-end `compiler_pipeline.py` supports `-O0` and `-O1`
+- TAC optimizer with per-function CFG construction, global constant propagation/folding across blocks, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination; end-to-end `compiler_pipeline.py` supports `-O0` and `-O1`
 - Explainable Python heuristic diagnosis enriched with compiler semantic findings (undeclared names and same-scope redeclarations), including typo hints only when a single declared name is the uniquely closest match; ambiguous matches are explained without guessing
 - Conservative repair candidate generation
 - Compiler-backed validation of repair candidates using the Flex/Bison parser and semantic pass
@@ -89,11 +89,11 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --blocks --report
 ```
 
 - `-O0` emits the parser's original TAC.
-- `-O1` applies local constant folding, constant propagation, and dead temporary elimination.
+- `-O1` applies global constant propagation/folding, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination.
 - `--blocks` prints block successors to standard error.
 - `--report` prints TAC instruction counts before and after optimization to standard error.
 
-The optimizer is currently local to each basic block; it is not a global data-flow optimizer.
+The `-O1` optimizer performs global CFG data-flow analysis independently for each function. Constant facts are intersected at control-flow joins, calls conservatively invalidate constants, and temporary liveness is solved backwards over CFG successors.
 ## Run the diagnosis and repair API
 
 ```bash
@@ -149,7 +149,7 @@ The semantic pass now checks declared function signatures at call sites:
 - Tracks simple initialization through declaration initializers and direct assignments.
 - Parameters are considered initialized when a function body is analyzed.
 
-These are educational C-subset checks. Definite-assignment analysis merges initialization across `if`/`else` branches and recognizes simple constant conditions. Loop-aware analysis handles guaranteed first execution for `do-while`, first-test and initializer side effects for `while`/`for`, and conservative handling of body writes and breaks; full CFG and pointer/array analysis remain future work.
+These are educational C-subset checks. Definite-assignment analysis merges initialization across `if`/`else` branches and recognizes simple constant conditions. Loop-aware analysis handles guaranteed first execution for `do-while`, first-test and initializer side effects for `while`/`for`, and conservative handling of body writes and breaks; full CFG analysis is now implemented for tracked scalar identifiers; pointer/array alias analysis remains future work.
 
 
 ### Control-flow-aware initialization (Stage 2.1)
@@ -160,7 +160,7 @@ The semantic pass merges local initialization states across `if` branches:
 - Simple literal conditions such as `if (1)` and `if (0)` are evaluated to avoid warnings for a statically skipped branch.
 - Writes inside `while`, `do-while`, and `for` loops are conservatively not propagated past the loop in this phase; precise post-loop and early-exit analysis remains future work.
 
-This is an educational C-subset analysis; the following Stage 2.3 section describes its CFG and data-flow model and remaining limitations.
+This describes the earlier structured-analysis stages; Stage 2.3 below supersedes them with a CFG fixed-point solver.
 
 
 ### Loop-aware definite assignment (Stage 2.2)
@@ -172,7 +172,7 @@ The semantic pass now models loop-specific initialization guarantees conservativ
 - A declaration in a `for` initializer is scoped to that loop and is not visible afterward.
 - Empty `for` initializer, condition, and step clauses are retained explicitly in the AST so semantic analysis and TAC generation use the correct clause positions.
 
-This is a conservative structured analysis, not a full CFG fixed-point solver. It does not yet precisely merge all loop exits, recognize every constant loop condition, or model all paths through multiple breaks, returns, and continues.
+This describes the earlier structured loop-analysis stage; Stage 2.3 below supersedes it with a CFG fixed-point solver.
 
 
 ### Full CFG and definite-assignment data flow (Stage 2.3)
