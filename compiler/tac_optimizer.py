@@ -428,7 +428,17 @@ def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
                 else:
                     constants.pop(target, None)
             else:
-                rewritten.append(_replace_constants(line, constants))
+                rewritten_line = _replace_constants(line, constants)
+                if line.startswith("return "):
+                    return_expression = rewritten_line[len("return "):].strip()
+                    folded = _fold_unary(return_expression)
+                    binary = BINARY.fullmatch(return_expression)
+                    if folded is None and binary:
+                        left, operator, right = binary.groups()
+                        folded = _fold(left, operator, right)
+                    if folded is not None:
+                        rewritten_line = f"return {folded}"
+                rewritten.append(rewritten_line)
                 if line.startswith("call "):
                     constants.clear()
         block.instructions = rewritten
