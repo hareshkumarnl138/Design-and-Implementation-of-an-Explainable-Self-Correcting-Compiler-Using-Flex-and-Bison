@@ -92,6 +92,79 @@ static void set_signature(Symbol *symbol, const AstNode *function) {
         if (p->kind == AST_PARAMETER)
             symbol->parameter_types[i++] = copy_string(p->type_name ? p->type_name : "int");
 }
+
+typedef struct {
+    Symbol *symbol;
+    int initialized;
+} InitEntry;
+typedef struct {
+    InitEntry *entries;
+    size_t count;
+} InitSnapshot;
+
+/* Snapshot only symbols visible at the current program point. Symbols declared
+ * in a nested block are owned/freed by that block and are not merged outward. */
+static InitSnapshot init_snapshot_take(Scope *scope) {
+    InitSnapshot snapshot = {NULL, 0};
+    for (Scope *s = scope; s; s = s->parent)
+        for (Symbol *x = s->symbols; x; x = x->next)
+            if (!x->is_function) ++snapshot.count;
+    snapshot.entries = checked_calloc(snapshot.count, sizeof *snapshot.entries);
+    size_t i = 0;
+    for (Scope *s = scope; s; s = s->parent)
+        for (Symbol *x = s->symbols; x; x = x->next)
+            if (!x->is_function) {
+                snapshot.entries[i].symbol = x;
+                snapshot.entries[i].initialized = x->initialized;
+                ++i;
+            }
+    return snapshot;
+}
+static void init_snapshot_restore(const InitSnapshot *snapshot) {
+    for (size_t i = 0; i < snapshot->count; ++i)
+        snapshot->entries[i].symbol->initialized =
+            snapshot->entries[i].initialized;
+}
+static int init_snapshot_value(const InitSnapshot *snapshot, size_t index) {
+    return snapshot->entries[index].initialized;
+}
+static void init_snapshot_merge(InitSnapshot *before,
+                                const InitSnapshot *then_state,
+                                const InitSnapshot *else_state) {
+    for (size_t i = 0; i < before->count; ++i) {
+        Symbol *symbol = before->entries[i].symbol;
+        /* Definite assignment requires the variable to be initialized on
+         * every branch that may reach the statement after the conditional. */
+        symbol->initialized =
+            init_snapshot_value(then_state, i) &&
+            init_snapshot_value(else_state, i);
+    }
+}
+static void init_snapshot_free(InitSnapshot *snapshot) {
+    free(snapshot->entries);
+    snapshot->entries = NULL;
+    snapshot->count = 0;
+}
+
+/* Return 1/0 for simple compile-time integer/floating literals, otherwise -1. */
+static int constant_truth(const AstNode *expression) {
+    if (!expression) return -1;
+    if (expression->kind == AST_LITERAL && expression->text) {
+        char *end = NULL;
+        long double value = strtold(expression->text, &end);
+        if (end == expression->text) return -1;
+        while (*end == 'u' || *end == 'U' || *end == 'l' || *end == 'L' ||
+               *end == 'f' || *end == 'F') ++end;
+        if (*end != '\\0') return -1;
+        return value != 0.0L;
+    }
+    if (expression->kind == AST_UNARY && expression->text &&
+        !strcmp(expression->text, "!"))
+        return constant_truth(expression->child) < 0 ? -1 :
+               !constant_truth(expression->child);
+    return -1;
+}
+
 static const char *expr_type(const AstNode *n, Scope *s);
 static void visit_stmt(const AstNode *n, Scope *s);
 
@@ -261,17 +334,41 @@ static void visit_stmt(const AstNode *n, Scope *s) {
         scope_free(fn); active_return_type=previous_return; active_loop_depth=previous_loop;
         break;
     }
-    case AST_IF:
-        for (const AstNode *c=n->child;c;c=c->next) {
-            if (c->kind==AST_BLOCK || c->kind==AST_IF || c->kind==AST_WHILE ||
-                c->kind==AST_DO_WHILE || c->kind==AST_FOR ||
-                c->kind==AST_RETURN || c->kind==AST_BREAK ||
-                c->kind==AST_CONTINUE || c->kind==AST_EXPRESSION_STATEMENT ||
-                c->kind==AST_DECLARATION) visit_stmt(c,s);
-            else (void)expr_type(c,s);
+    case AST_IF: {
+        const AstNode *condition = n->child;
+        const AstNode *then_branch = condition ? condition->next : NULL;
+        const AstNode *else_branch = then_branch ? then_branch->next : NULL;
+        if (condition) (void)expr_type(condition, s);
+
+        int truth = constant_truth(condition);
+        InitSnapshot before = init_snapshot_take(s);
+
+        /* Analyze only reachable branches for simple literal conditions. */
+        if (truth != 0 && then_branch) visit_stmt(then_branch, s);
+        InitSnapshot then_state = init_snapshot_take(s);
+
+        init_snapshot_restore(&before);
+        if (truth != 1 && else_branch) visit_stmt(else_branch, s);
+        InitSnapshot else_state = init_snapshot_take(s);
+
+        if (truth == 1) {
+            init_snapshot_restore(&then_state);
+        } else if (truth == 0) {
+            init_snapshot_restore(&else_state);
+        } else {
+            init_snapshot_merge(&before, &then_state, &else_state);
         }
+
+        init_snapshot_free(&before);
+        init_snapshot_free(&then_state);
+        init_snapshot_free(&else_state);
         break;
-    case AST_WHILE: case AST_DO_WHILE: case AST_FOR:
+    }
+    case AST_WHILE: case AST_DO_WHILE: case AST_FOR: {
+        /* A while/for body may execute zero times. For now, loop writes are
+         * not propagated past the loop; reads inside the body are still
+         * checked in source order. This is conservative for definite assignment. */
+        InitSnapshot before = init_snapshot_take(s);
         ++active_loop_depth;
         for (const AstNode *c=n->child;c;c=c->next) {
             if (c->kind==AST_DECLARATION || c->kind==AST_BLOCK ||
@@ -282,7 +379,11 @@ static void visit_stmt(const AstNode *n, Scope *s) {
                 visit_stmt(c,s);
             else (void)expr_type(c,s);
         }
-        --active_loop_depth; break;
+        --active_loop_depth;
+        init_snapshot_restore(&before);
+        init_snapshot_free(&before);
+        break;
+    }
     case AST_RETURN: {
         const char *expected=active_return_type?active_return_type:"int";
         if (!n->child) {
