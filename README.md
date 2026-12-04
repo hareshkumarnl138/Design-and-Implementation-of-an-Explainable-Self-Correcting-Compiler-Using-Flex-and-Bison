@@ -149,7 +149,7 @@ The semantic pass now checks declared function signatures at call sites:
 - Tracks simple initialization through declaration initializers and direct assignments.
 - Parameters are considered initialized when a function body is analyzed.
 
-These are educational C-subset checks. Definite-assignment analysis is currently flow-insensitive and does not yet model all branches, loops, pointers, or arrays.
+These are educational C-subset checks. Definite-assignment analysis merges initialization across `if`/`else` branches and recognizes simple constant conditions. Loop writes are conservatively not propagated after `while`, `do-while`, or `for`; precise early-exit, pointer, and array analysis remain future work.
 
 
 ### Control-flow-aware initialization (Stage 2.1)
@@ -158,6 +158,6 @@ The semantic pass merges local initialization states across `if` branches:
 - A variable is considered definitely initialized after an unknown-condition `if` only when it is initialized on both the then and else paths.
 - Without an `else`, the unchanged path is included in the merge.
 - Simple literal conditions such as `if (1)` and `if (0)` are evaluated to avoid warnings for a statically skipped branch.
-- Writes inside `while` and `for` loops are not assumed to execute, because these loops may run zero times.
+- Writes inside `while`, `do-while`, and `for` loops are conservatively not propagated past the loop in this phase; precise post-loop and early-exit analysis remains future work.
 
 This remains a conservative educational analysis. It does not yet perform full control-flow graph/data-flow analysis, model early exits precisely, or prove initialization through loop execution.
