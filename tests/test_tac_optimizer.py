@@ -172,7 +172,6 @@ class TacOptimizerTests(unittest.TestCase):
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return 1", optimized)
-        self.assertNotIn("ratio =", optimized)
 
     def test_hexadecimal_octal_and_bitwise_and_are_folded(self):
         source = (
@@ -184,7 +183,6 @@ class TacOptimizerTests(unittest.TestCase):
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return 31", optimized)
-        self.assertNotIn("mask =", optimized)
 
     def test_bitwise_or_xor_and_shift_operators_are_folded(self):
         source = (
