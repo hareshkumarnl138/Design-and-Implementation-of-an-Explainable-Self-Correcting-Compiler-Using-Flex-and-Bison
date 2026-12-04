@@ -1,4 +1,5 @@
 #include "semantic.h"
+#include "cfg.h"
 #include "diag.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -222,9 +223,6 @@ static const char *expr_type(const AstNode *n, Scope *s) {
                      "Function '%s' used without a call", n->text);
             return x->type;
         }
-        if (!x->initialized)
-            diag_add("SEM013", SEV_WARNING, n->loc, n->text,
-                     "Variable '%s' may be read before it is initialized", n->text);
         return x->type;
     }
     case AST_ASSIGNMENT: {
@@ -247,10 +245,6 @@ static const char *expr_type(const AstNode *n, Scope *s) {
                      lhs ? lhs->text : NULL, "Left side of assignment is not assignable");
         }
         const char *rt = expr_type(rhs, s);
-        if (target && !target->is_function && n->text && strcmp(n->text, "=") &&
-            !target->initialized)
-            diag_add("SEM013", SEV_WARNING, lhs->loc, lhs->text,
-                     "Compound assignment reads '%s' before it is initialized", lhs->text);
         if (target && !target->is_function) target->initialized = 1;
         if (!compatible(lt, rt))
             diag_add("SEM004", SEV_WARNING, n->loc, n->text,
@@ -501,8 +495,12 @@ int semantic_analyze(const AstNode *root) {
     }
     for (n=root?root->child:NULL;n;n=n->next)
         if (n->kind==AST_DECLARATION) visit_decl(n,global);
-    for (n=root?root->child:NULL;n;n=n->next)
-        if (n->kind==AST_FUNCTION) visit_stmt(n,global);
+    for (n=root?root->child:NULL;n;n=n->next) {
+        if (n->kind == AST_FUNCTION) {
+            visit_stmt(n, global);
+            cfg_analyze_function(n, root);
+        }
+    }
     scope_free(global);
     return diag_error_count();
 }
