@@ -193,6 +193,33 @@ class DiagnosisTests(unittest.TestCase):
         self.assertTrue(semantic)
         self.assertIn("total", semantic[0]["suggestion"])
 
+
+    def test_semantic_hints_include_uninitialized_read_warning(self):
+        findings = compiler_findings(
+            "int main(int flag) { int value; if (flag) { value = 10; } return value; }",
+            "-:1:68: warning[SEM013]: Variable 'value' may be read before it is initialized",
+        )
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].code, "SEM013")
+        self.assertEqual(findings[0].severity, "warning")
+        self.assertIn("every branch", findings[0].suggestion)
+
+    def test_api_includes_branch_sensitive_initialization_warning(self):
+        source = (
+            "int main(int flag) {\n"
+            "    int value;\n"
+            "    if (flag) { value = 10; }\n"
+            "    return value;\n"
+            "}\n"
+        )
+        response = self.client.post("/api/diagnose", json={"source": source})
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertTrue(data["compiler_validation"]["valid"])
+        findings = [item for item in data["findings"] if item["code"] == "SEM013"]
+        self.assertTrue(findings, data)
+        self.assertEqual(findings[0]["severity"], "warning")
+
     def test_api_rejects_non_json_payload(self):
         response = self.client.post("/api/repair", data="not json", content_type="text/plain")
         self.assertEqual(response.status_code, 400)
