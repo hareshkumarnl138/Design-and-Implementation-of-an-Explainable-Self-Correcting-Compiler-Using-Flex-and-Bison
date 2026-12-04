@@ -5,8 +5,8 @@ import re
 
 from .diagnose import Finding
 
-_COMPILER_ERROR = re.compile(
-    r"^-:(\d+):(\d+):\s+error\[(SEM\d+)\]:\s+(.*)$"
+_COMPILER_DIAGNOSTIC = re.compile(
+    r"^-:(\d+):(\d+):\s+(error|warning)\[(SEM\d+)\]:\s+(.*)$"
 )
 _DECLARATION = re.compile(
     r"\b(?:int|float|double|char|void)\s+([A-Za-z_]\w*)"
@@ -29,16 +29,25 @@ def _distance(left: str, right: str) -> int:
 
 
 def compiler_findings(source: str, stderr: str) -> list[Finding]:
-    """Convert SEM001/SEM002 compiler errors to structured UI findings."""
+    """Convert compiler semantic errors and warnings to structured UI findings."""
     declared = list(dict.fromkeys(_DECLARATION.findall(source)))
     findings: list[Finding] = []
     for raw in stderr.splitlines():
-        match = _COMPILER_ERROR.match(raw.strip())
+        match = _COMPILER_DIAGNOSTIC.match(raw.strip())
         if not match:
             continue
-        line, column, code, message = match.groups()
+        line, column, severity, code, message = match.groups()
         line_number, column_number = int(line), int(column)
-        if code == "SEM002":
+        if code == "SEM013" and severity == "warning":
+            variable = re.search(r"(?:Variable|Compound assignment reads) '([^']+)'", message)
+            name = variable.group(1) if variable else "variable"
+            findings.append(Finding(
+                code, "warning", line_number, column_number,
+                f"Variable '{name}' may be read before it is initialized.",
+                "At least one reachable control-flow path may reach this read without first assigning a value.",
+                f"Initialize '{name}' before this statement, or assign it on every branch that can reach this read.",
+            ))
+        elif code == "SEM002" and severity == "error":
             unknown = re.search(r"undeclared identifier '([^']+)'", message)
             name = unknown.group(1) if unknown else ""
             ranked = sorted(
@@ -80,7 +89,7 @@ def compiler_findings(source: str, stderr: str) -> list[Finding]:
                 suggestion,
                 tuple(close_candidates),
             ))
-        elif code == "SEM001":
+        elif code == "SEM001" and severity == "error":
             redeclared = re.search(r"Redeclaration of '([^']+)'", message)
             name = redeclared.group(1) if redeclared else "identifier"
             findings.append(Finding(
