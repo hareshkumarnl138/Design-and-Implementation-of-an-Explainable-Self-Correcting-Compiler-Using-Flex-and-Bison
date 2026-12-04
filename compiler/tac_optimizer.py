@@ -7,20 +7,20 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
-LABEL = re.compile(r"^(L[\\w]*):$")
-GOTO = re.compile(r"^goto\\s+(L[\\w]*)(?:\\s+#.*)?$")
+LABEL = re.compile(r"^(L[\w]*):$")
+GOTO = re.compile(r"^goto\s+(L[\w]*)(?:\s+#.*)?$")
 COND_BRANCH = re.compile(
-    r"^(if|ifFalse)\\s+(.+?)\\s+goto\\s+(L[\\w]*)(?:\\s+#.*)?$"
+    r"^(if|ifFalse)\s+(.+?)\s+goto\s+(L[\w]*)(?:\s+#.*)?$"
 )
-ASSIGN = re.compile(r"^([A-Za-z_]\\w*)\\s*=\\s*(.+)$")
+ASSIGN = re.compile(r"^([A-Za-z_]\w*)\s*=\s*(.+)$")
 BINARY = re.compile(
-    r"^([A-Za-z_]\\w*|-?\\d+(?:\\.\\d+)?)\\s*"
-    r"(==|!=|<=|>=|<|>|[+\\-*\\/%])\\s*"
-    r"([A-Za-z_]\\w*|-?\\d+(?:\\.\\d+)?)$"
+    r"^([A-Za-z_]\w*|-?\d+(?:\.\d+)?)\s*"
+    r"(==|!=|<=|>=|<|>|[+\-*\/%])\s*"
+    r"([A-Za-z_]\w*|-?\d+(?:\.\d+)?)$"
 )
-NUMBER = re.compile(r"^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$")
-IDENT = re.compile(r"\\b[A-Za-z_]\\w*\\b")
-TEMP = re.compile(r"^t\\d+$")
+NUMBER = re.compile(r"^-?(?:\d+(?:\.\d*)?|\.\d+)$")
+IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
+TEMP = re.compile(r"^t\d+$")
 
 
 @dataclass
@@ -460,7 +460,7 @@ def optimize_tac(text: str) -> tuple[str, list[BasicBlock]]:
 
     _global_dead_temporary_elimination(blocks)
     rendered = [line for block in blocks for line in block.instructions]
-    return "\\n".join(rendered) + ("\\n" if rendered else ""), blocks
+    return "\n".join(rendered) + ("\n" if rendered else ""), blocks
 
 
 def main() -> int:
@@ -478,7 +478,7 @@ def main() -> int:
     else:
         sys.stdout.write(optimized)
     if args.blocks:
-        print("\\n# Basic blocks and successors", file=sys.stderr)
+        print("\n# Basic blocks and successors", file=sys.stderr)
         for block in blocks:
             print(f"{block.name}: {', '.join(block.successors) or '(exit)'}", file=sys.stderr)
     return 0
