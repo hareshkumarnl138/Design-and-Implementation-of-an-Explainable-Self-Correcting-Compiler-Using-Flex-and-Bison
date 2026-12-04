@@ -329,16 +329,29 @@ def _fold_unary(expression: str) -> str | None:
 
 
 def _replace_constants(text: str, constants: dict[str, str]) -> str:
+    # Keep the operand of address-of intact: replacing "&local" with "&5"
+    # would change the program and hide an escaped local from call analysis.
+    address_names: list[str] = []
+
+    def mask_address(match: re.Match[str]) -> str:
+        address_names.append(match.group(1))
+        return match.group(0).replace(match.group(1), f"__ADDR_KEEP_{len(address_names) - 1}__")
+
+    protected = ADDRESS_OF.sub(mask_address, text)
+
     # Do not substitute identifiers inside TAC string/character literals.
     literal = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
-    pieces = literal.split(text)
-    literals = literal.findall(text)
+    pieces = literal.split(protected)
+    literals = literal.findall(protected)
     rendered: list[str] = []
     for index, piece in enumerate(pieces):
         rendered.append(IDENT.sub(lambda match: _value(match.group(0), constants), piece))
         if index < len(literals):
             rendered.append(literals[index])
-    return "".join(rendered)
+    result = "".join(rendered)
+    for index, name in enumerate(address_names):
+        result = result.replace(f"__ADDR_KEEP_{index}__", name)
+    return result
 
 
 def _constant_truth(text: str) -> bool | None:
