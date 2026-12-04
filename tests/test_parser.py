@@ -104,6 +104,47 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         self.assertNotIn(b"SEM013", result.stderr)
 
+
+    def test_if_without_else_does_not_definitely_initialize(self):
+        source = "int main(int flag) { int value; if (flag) { value = 10; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_if_else_initializes_on_both_paths(self):
+        source = "int main(int flag) { int value; if (flag) { value = 10; } else { value = 20; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_if_else_initialization_missing_on_one_path_warns(self):
+        source = "int main(int flag) { int value; if (flag) { value = 10; } else { value = 20; } if (flag) { value = 30; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+        source = "int main(int flag) { int value; if (flag) { value = 10; } else { } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_constant_true_if_initializes_variable(self):
+        source = "int main(void) { int value; if (1) { value = 10; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertNotIn(b"SEM013", result.stderr)
+
+    def test_constant_false_if_does_not_initialize_variable(self):
+        source = "int main(void) { int value; if (0) { value = 10; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
+    def test_while_body_assignment_is_not_assumed_to_execute(self):
+        source = "int main(int flag) { int value; while (flag) { value = 10; } return value; }"
+        result = self.run_parser(source)
+        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+        self.assertIn(b"SEM013", result.stderr)
+
     def test_break_outside_loop_is_semantic_error(self):
         result = self.run_parser("int main(void) { break; return 0; }")
         self.assertNotEqual(result.returncode, 0)
