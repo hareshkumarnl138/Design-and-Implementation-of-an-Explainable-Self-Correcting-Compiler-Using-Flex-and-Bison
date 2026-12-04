@@ -155,7 +155,7 @@ static int constant_truth(const AstNode *expression) {
         if (end == expression->text) return -1;
         while (*end == 'u' || *end == 'U' || *end == 'l' || *end == 'L' ||
                *end == 'f' || *end == 'F') ++end;
-        if (*end != '\\0') return -1;
+        if (*end != '\0') return -1;
         return value != 0.0L;
     }
     if (expression->kind == AST_UNARY && expression->text &&
