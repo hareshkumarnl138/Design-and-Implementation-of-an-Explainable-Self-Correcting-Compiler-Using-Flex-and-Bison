@@ -15,6 +15,7 @@ Each step should finish with a successful build, passing tests, and a commit. CI
 | 9 | Optional AI suggestions validated by the compiler | Planned |
 | 10 | Evaluation using detection, repair and false-fix metrics | Planned |
 | 11 | Basic-block construction and TAC optimizations | Implemented initial local optimizer and end-to-end `compiler_pipeline.py` (`-O0`/`-O1`); global data-flow optimization remains future work |
+| 12 | Resolve loop-control targets in TAC | Implemented nearest-loop `break` jumps and correct `continue` destinations for `while`, `do-while`, `for`, and nested loops; covered by parser integration tests |
 
 ## Build and test
 
