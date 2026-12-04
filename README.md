@@ -93,7 +93,7 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --blocks --report
 - `--blocks` prints block successors to standard error.
 - `--report` prints TAC instruction counts before and after optimization to standard error.
 
-The `-O1` optimizer performs global CFG data-flow analysis independently for each function. Constant facts are intersected at control-flow joins, calls conservatively invalidate constants, and temporary liveness is solved backwards over CFG successors.
+The `-O1` optimizer performs global CFG data-flow analysis independently for each function. Constant facts are intersected at control-flow joins; unknown calls invalidate globals and address-taken locals while preserving non-escaped local scalar constants; temporary liveness is solved backwards over CFG successors.
 ## Run the diagnosis and repair API
 
 ```bash
@@ -200,3 +200,15 @@ The global optimizer now parses and folds additional C-subset constant forms:
 - Constant replacement avoids quoted TAC string and character literals.
 
 The optimizer avoids folding division/remainder by zero, invalid shift counts, non-integer bitwise operands, unsupported literal formats, and non-finite floating results. This is still an educational C-subset evaluator rather than a complete implementation of all C integer conversion, overflow, floating precision, or target ABI rules.
+
+
+### Call-aware constant preservation (Stage 3.3)
+
+The optimizer now models unknown function calls with targeted invalidation rather than clearing every known constant:
+- File-scope objects identified by top-level `# declare` TAC records are invalidated after a call because a callee may access them.
+- Function-scope variables whose addresses are taken (for example, `t1 = &local`) are treated as escaped and invalidated after calls because an alias may be used to modify them.
+- Ordinary local scalar constants that are not address-taken are preserved across calls. Passing such a scalar as a normal argument is by value and does not itself make the caller's local object writable by the callee.
+- The optimizer protects address-of operands from constant substitution, so `&local` is never rewritten as `&5`.
+- Indirect and unknown calls use the same conservative global/escaped invalidation policy.
+
+The TAC format uses source names rather than unique symbol IDs. If a local shadows a global with the same spelling, the optimizer conservatively invalidates that spelling after calls. Pointer alias analysis beyond explicit address-taking, static-local storage, volatile/atomic access, and full C memory-model rules remain outside this educational subset.
