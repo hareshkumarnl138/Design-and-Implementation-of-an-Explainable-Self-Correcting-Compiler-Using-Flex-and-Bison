@@ -1,4 +1,4 @@
-"""CFG-based global data-flow optimization for textual three-address code."""
+"""CFG-based global TAC optimization with call-aware constant invalidation."""
 from __future__ import annotations
 
 import argparse
