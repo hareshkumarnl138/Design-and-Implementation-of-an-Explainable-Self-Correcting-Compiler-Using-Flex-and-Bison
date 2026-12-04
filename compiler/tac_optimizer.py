@@ -36,6 +36,63 @@ class BasicBlock:
     function_name: str = ""
 
 
+DECLARATION = re.compile(r"^#\s*declare\s+.+?\s+([A-Za-z_]\w*)\s*$")
+ADDRESS_OF = re.compile(r"=\s*&\s*([A-Za-z_]\w*)\b")
+
+
+@dataclass
+class CallEffects:
+    """Names a call may modify in each function's TAC namespace."""
+    global_variables: set[str] = field(default_factory=set)
+    locals_by_function: dict[str, set[str]] = field(default_factory=dict)
+    escaped_by_function: dict[str, set[str]] = field(default_factory=dict)
+
+    def invalidated_for(self, function_name: str) -> set[str]:
+        return (
+            self.global_variables
+            | self.escaped_by_function.get(function_name, set())
+        )
+
+
+def _collect_call_effects(lines: list[str]) -> CallEffects:
+    """Find global objects and function-local objects whose addresses escape."""
+    effects = CallEffects()
+    active_function: str | None = None
+
+    for raw in lines:
+        line = raw.strip()
+        if line.startswith("function "):
+            active_function = line[len("function "):].rstrip(":").strip()
+            effects.locals_by_function.setdefault(active_function, set())
+            effects.escaped_by_function.setdefault(active_function, set())
+            continue
+        if line.startswith("end function"):
+            active_function = None
+            continue
+
+        declaration = DECLARATION.match(line)
+        if declaration:
+            name = declaration.group(1)
+            if active_function is None:
+                effects.global_variables.add(name)
+            else:
+                effects.locals_by_function[active_function].add(name)
+
+        if active_function is not None:
+            address = ADDRESS_OF.search(line)
+            if address:
+                effects.escaped_by_function[active_function].add(address.group(1))
+
+    return effects
+
+
+def _invalidate_call_constants(constants: dict[str, str],
+                               modified_names: set[str]) -> None:
+    """Invalidate only values that an unknown call could modify."""
+    for name in modified_names:
+        constants.pop(name, None)
+
+
 def _is_terminator(line: str) -> bool:
     return bool(
         GOTO.match(line)
@@ -290,7 +347,8 @@ def _constant_truth(text: str) -> bool | None:
 
 
 
-def _transfer(block: BasicBlock, incoming: dict[str, str]) -> dict[str, str]:
+def _transfer(block: BasicBlock, incoming: dict[str, str],
+              call_effects: CallEffects) -> dict[str, str]:
     constants = dict(incoming)
     for raw in block.instructions:
         line = raw.strip()
@@ -308,9 +366,10 @@ def _transfer(block: BasicBlock, incoming: dict[str, str]) -> dict[str, str]:
                 left, operator, right = binary.groups()
                 folded = _fold(left, operator, right)
                 rhs = folded if folded is not None else rhs
-            if "call " in rhs:
-                # Unknown calls may mutate globals or values reachable by alias.
-                constants.clear()
+            if rhs.lstrip().startswith("call "):
+                _invalidate_call_constants(
+                    constants, call_effects.invalidated_for(block.function_name)
+                )
                 constants.pop(target, None)
             elif _parse_number(rhs) is not None:
                 constants[target] = _format_number(_parse_number(rhs))
@@ -318,7 +377,9 @@ def _transfer(block: BasicBlock, incoming: dict[str, str]) -> dict[str, str]:
                 constants.pop(target, None)
             continue
         if line.startswith("call "):
-            constants.clear()
+            _invalidate_call_constants(
+                constants, call_effects.invalidated_for(block.function_name)
+            )
     return constants
 
 
@@ -358,7 +419,8 @@ def _meet_constants(states: list[dict[str, str]]) -> dict[str, str]:
     return common
 
 
-def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
+def _global_constant_propagation(blocks: list[BasicBlock],
+                                 call_effects: CallEffects) -> None:
     """Solve forward available-constant facts over the whole CFG to a fixed point."""
     by_name, predecessors, entries = _block_maps(blocks)
     reachable = _reachable(blocks)
@@ -390,7 +452,7 @@ def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
             if in_states[name] != incoming:
                 in_states[name] = incoming
                 changed = True
-            outgoing = _transfer(block, incoming)
+            outgoing = _transfer(block, incoming, call_effects)
             if out_states[name] != outgoing:
                 out_states[name] = outgoing
                 changed = True
@@ -420,8 +482,10 @@ def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
                     if folded is not None:
                         rhs = folded
                 rewritten.append(f"{target} = {rhs}")
-                if "call " in rhs:
-                    constants.clear()
+                if rhs.lstrip().startswith("call "):
+                    _invalidate_call_constants(
+                        constants, call_effects.invalidated_for(block.function_name)
+                    )
                     constants.pop(target, None)
                 elif _parse_number(rhs) is not None:
                     constants[target] = _format_number(_parse_number(rhs))
@@ -440,7 +504,9 @@ def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
                         rewritten_line = f"return {folded}"
                 rewritten.append(rewritten_line)
                 if line.startswith("call "):
-                    constants.clear()
+                    _invalidate_call_constants(
+                        constants, call_effects.invalidated_for(block.function_name)
+                    )
         block.instructions = rewritten
 
 
@@ -568,11 +634,12 @@ def optimize_tac(text: str) -> tuple[str, list[BasicBlock]]:
     """Run global constant propagation, branch pruning and dead-temp elimination."""
     lines = text.splitlines()
     blocks = build_basic_blocks(lines)
+    call_effects = _collect_call_effects(lines)
 
     # Branch pruning can expose new unreachable blocks and new join facts.
     for _ in range(max(2, len(blocks) + 1)):
         before = [line for block in blocks for line in block.instructions]
-        _global_constant_propagation(blocks)
+        _global_constant_propagation(blocks, call_effects)
         _simplify_constant_branches(blocks)
         blocks = _remove_unreachable(blocks)
         after = [line for block in blocks for line in block.instructions]
