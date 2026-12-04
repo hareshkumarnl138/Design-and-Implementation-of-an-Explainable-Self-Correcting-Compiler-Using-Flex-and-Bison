@@ -471,13 +471,6 @@ static int flow_build_declaration(FlowGraph *graph, const AstNode *declaration,
     return entry;
 }
 
-/* Declarator nodes are not expression identifiers; bind them to their own
- * variable ID so initializer completion can emit the corresponding write. */
-static void flow_bind_declarator(FlowGraph *graph, const AstNode *declarator,
-                                 size_t variable) {
-    flow_bind(graph, declarator, variable);
-}
-
 static int flow_build_statement(FlowGraph *graph, const AstNode *statement,
                                 int next, int break_target,
                                 int continue_target) {
