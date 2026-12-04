@@ -160,7 +160,7 @@ The semantic pass merges local initialization states across `if` branches:
 - Simple literal conditions such as `if (1)` and `if (0)` are evaluated to avoid warnings for a statically skipped branch.
 - Writes inside `while`, `do-while`, and `for` loops are conservatively not propagated past the loop in this phase; precise post-loop and early-exit analysis remains future work.
 
-This remains a conservative educational analysis. It does not yet perform full control-flow graph/data-flow analysis, model early exits precisely, or prove initialization through loop execution.
+This is an educational C-subset analysis; the following Stage 2.3 section describes its CFG and data-flow model and remaining limitations.
 
 
 ### Loop-aware definite assignment (Stage 2.2)
@@ -173,3 +173,17 @@ The semantic pass now models loop-specific initialization guarantees conservativ
 - Empty `for` initializer, condition, and step clauses are retained explicitly in the AST so semantic analysis and TAC generation use the correct clause positions.
 
 This is a conservative structured analysis, not a full CFG fixed-point solver. It does not yet precisely merge all loop exits, recognize every constant loop condition, or model all paths through multiple breaks, returns, and continues.
+
+
+### Full CFG and definite-assignment data flow (Stage 2.3)
+
+The parser now builds a per-function control-flow graph and runs a forward *must* data-flow analysis to a fixed point:
+- Each CFG node represents a variable read, write, branch, or control transfer.
+- The input state at a join is the intersection of initialized-variable states from reachable predecessors.
+- Loops add back edges and are solved iteratively; break and continue connect to their nearest enclosing loop's exit/continuation targets.
+- Return nodes terminate the path, so unreachable statements after a return do not contribute diagnostics.
+- Short-circuit && and || expressions have conditional edges, so assignments in a possibly skipped right-hand expression are not considered definite.
+- File-scope variables and function parameters begin initialized; local objects become initialized after their initializer or a reachable assignment.
+- For initializer declarations retain loop-local scope.
+
+The analysis reports SEM013 only after the fixed point has converged and only for reachable reads. It is still scoped to tracked scalar identifier bindings in the supported C subset; pointer aliasing, array-element granularity, volatile/atomic side effects, and full ISO C expression sequencing are outside its current model.
