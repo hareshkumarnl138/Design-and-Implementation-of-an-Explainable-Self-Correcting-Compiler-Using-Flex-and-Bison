@@ -21,6 +21,7 @@ Each step should finish with a successful build, passing tests, and a commit. CI
 | 15 | Loop-aware definite-assignment analysis | Implemented and superseded by the per-function CFG data-flow solver in Step 16 |
 | 16 | Full control-flow graph and definite-assignment data-flow analysis | Implemented per-function CFG construction, predecessor edges, reachability, fixed-point must-analysis, short-circuit expression branches, break, continue, and return path handling; pointer/array alias analysis remains future work |
 | 17 | Global TAC data-flow optimization | Implemented forward available-constant analysis with join intersection, branch pruning, unreachable-block elimination, and backward CFG liveness for dead temporary elimination; side-effecting calls are preserved |
+| 18 | Extended constant evaluation and operator folding | Implemented decimal scientific floats, C integer bases and suffixes, arithmetic/comparison/bitwise/logical operators, unary operators, C-style integer division/remainder, and string-literal-safe substitution; full C conversion/overflow rules remain future work |
 
 ## Build and test
 
