@@ -88,7 +88,7 @@ class TacOptimizerTests(unittest.TestCase):
     def test_constant_branch_prunes_unreachable_block(self):
         source = (
             "function main:\n"
-            "x = 4\n"
+            "x = 0\n"
             "ifFalse x goto L_taken\n"
             "x = 5\n"
             "goto L_join\n"
