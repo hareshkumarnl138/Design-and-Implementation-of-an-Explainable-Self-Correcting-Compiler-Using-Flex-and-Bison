@@ -17,6 +17,7 @@ Each step should finish with a successful build, passing tests, and a commit. CI
 | 11 | Basic-block construction and TAC optimizations | Implemented initial local optimizer and end-to-end `compiler_pipeline.py` (`-O0`/`-O1`); global data-flow optimization remains future work |
 | 12 | Resolve loop-control targets in TAC | Implemented nearest-loop `break` jumps and correct `continue` destinations for `while`, `do-while`, `for`, and nested loops; covered by parser integration tests |
 | 13 | Advanced semantic analysis: function signatures, argument count/type checking, and local initialization tracking | Implemented initial subset checks; uninitialized reads are warnings and function argument mismatches are errors |
+| 14 | Branch-aware definite-assignment analysis | Implemented conservative initialization-state merging for `if`/`else`, constant literal conditions, and no-assumption loop handling; full CFG analysis remains future work |
 
 ## Build and test
 
@@ -48,4 +49,4 @@ The compiler subproject builds the standalone lexer and parser:
 
 ## Current limitations
 
-The grammar accepts a practical subset of C, not the full ISO C language. The parser builds an AST and performs scope-aware semantic checks, including function argument count/type validation and local initialization warnings. Pointer/array types, full C compatibility rules, and control-flow-sensitive definite-assignment analysis remain incomplete. TAC generation is educational and does not yet resolve `break` and `continue` to loop-specific labels; some advanced C expression semantics are simplified. The Python diagnosis and repair rules are heuristics and are not substitutes for parser-aware validation. Compiler validation prevents an invalid candidate from being applied, but does not prove that a heuristic edit matches the programmer's intent.
+The grammar accepts a practical subset of C, not the full ISO C language. The parser builds an AST and performs scope-aware semantic checks, including function argument count/type validation and local initialization warnings. Pointer/array types, full C compatibility rules, and full CFG-based definite-assignment analysis and precise early-exit handling remain incomplete. TAC generation is educational and does not yet resolve `break` and `continue` to loop-specific labels; some advanced C expression semantics are simplified. The Python diagnosis and repair rules are heuristics and are not substitutes for parser-aware validation. Compiler validation prevents an invalid candidate from being applied, but does not prove that a heuristic edit matches the programmer's intent.
