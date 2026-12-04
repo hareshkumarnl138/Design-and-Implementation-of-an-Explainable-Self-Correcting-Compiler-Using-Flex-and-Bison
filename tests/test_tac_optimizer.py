@@ -162,6 +162,104 @@ class TacOptimizerTests(unittest.TestCase):
         self.assertIn("return", optimized)
         self.assertTrue(blocks)
 
+    def test_scientific_notation_float_suffix_is_folded(self):
+        source = (
+            "function main:\n"
+            "ratio = 3.14e-2f\n"
+            "t1 = ratio != 0.5\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 1", optimized)
+        self.assertNotIn("ratio =", optimized)
+
+    def test_hexadecimal_octal_and_bitwise_and_are_folded(self):
+        source = (
+            "function main:\n"
+            "mask = 0xFF & 077\n"
+            "t1 = mask >> 1\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 31", optimized)
+        self.assertNotIn("mask =", optimized)
+
+    def test_bitwise_or_xor_and_shift_operators_are_folded(self):
+        source = (
+            "function main:\n"
+            "t1 = 0x0F | 0x30\n"
+            "t2 = t1 ^ 0x0F\n"
+            "t3 = t2 << 1\n"
+            "return t3\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 96", optimized)
+
+    def test_logical_binary_and_unary_operators_are_folded(self):
+        source = (
+            "function main:\n"
+            "t1 = 0 || 077\n"
+            "t2 = !0\n"
+            "t3 = t1 && t2\n"
+            "t4 = ~0\n"
+            "return t3 - t4\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 2", optimized)
+
+    def test_c_integer_division_and_remainder_truncate_toward_zero(self):
+        source = (
+            "function main:\n"
+            "t1 = -7 / 3\n"
+            "t2 = -7 % 3\n"
+            "t3 = t1 + t2\n"
+            "return t3\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return -3", optimized)
+
+    def test_long_integer_suffix_is_not_treated_as_float(self):
+        source = (
+            "function main:\n"
+            "t1 = 5L + 2ULL\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 7", optimized)
+
+    def test_constants_are_not_substituted_inside_string_literals(self):
+        source = (
+            "function main:\n"
+            "x = 5\n"
+            'param "x=%d"\n'
+            "return x\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn('param "x=%d"', optimized)
+        self.assertIn("return 5", optimized)
+
+    def test_scientific_float_condition_prunes_branch(self):
+        source = (
+            "function main:\n"
+            "ratio = 3.14e-2f\n"
+            "ifFalse ratio goto L_else\n"
+            "return 1\n"
+            "L_else:\n"
+            "return 0\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 1", optimized)
+        self.assertNotIn("L_else:", optimized)
+        self.assertNotIn("return 0", optimized)
+
     def test_does_not_fold_division_by_zero(self):
         optimized, _ = optimize_tac("function main:\nt1 = 4 / 0\nreturn t1\nend function main\n")
         self.assertIn("t1 = 4 / 0", optimized)
