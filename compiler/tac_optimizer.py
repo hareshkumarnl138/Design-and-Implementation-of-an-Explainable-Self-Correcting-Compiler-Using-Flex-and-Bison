@@ -13,12 +13,16 @@ COND_BRANCH = re.compile(
     r"^(if|ifFalse)\s+(.+?)\s+goto\s+(L[\w]*)(?:\s+#.*)?$"
 )
 ASSIGN = re.compile(r"^([A-Za-z_]\w*)\s*=\s*(.+)$")
-BINARY = re.compile(
-    r"^([A-Za-z_]\w*|-?\d+(?:\.\d+)?)\s*"
-    r"(==|!=|<=|>=|<|>|[+\-*\/%])\s*"
-    r"([A-Za-z_]\w*|-?\d+(?:\.\d+)?)$"
+FLOAT_BODY = r"(?:(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)"
+INT_BODY = r"(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[0-7]*|[1-9]\d*)"
+NUMBER = re.compile(
+    rf"^[+-]?(?:{FLOAT_BODY}[fFlL]?|{INT_BODY}(?:[uU](?:[lL]{{1,2}})?|[lL]{{1,2}}[uU]?)?)$"
 )
-NUMBER = re.compile(r"^-?(?:\d+(?:\.\d*)?|\.\d+)$")
+OPERAND = rf"(?:[A-Za-z_]\w*|[+-]?(?:{FLOAT_BODY}[fFlL]?|{INT_BODY}(?:[uU](?:[lL]{{1,2}})?|[lL]{{1,2}}[uU]?)?))"
+BINARY = re.compile(
+    rf"^({OPERAND})\s*(==|!=|<=|>=|<<|>>|&&|\|\||[+*/%&|^<>-])\s*({OPERAND})$"
+)
+UNARY = re.compile(rf"^(!|~|\+|-)\s*({OPERAND})$")
 IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
 TEMP = re.compile(r"^t\d+$")
 
@@ -132,10 +136,53 @@ def _value(token: str, constants: dict[str, str]) -> str:
     return constants.get(token, token)
 
 
-def _fold(left: str, op: str, right: str) -> str | None:
-    if not NUMBER.match(left) or not NUMBER.match(right):
+def _parse_number(token: str) -> int | float | None:
+    """Parse the supported C integer and decimal floating literal forms."""
+    text = token.strip()
+    if not NUMBER.fullmatch(text):
         return None
-    a, b = float(left), float(right)
+
+    unsigned = text.lstrip("+-")
+    sign = -1 if text.startswith("-") else 1
+    if any(ch in unsigned for ch in ".eE") or unsigned[-1:] in "fFlL":
+        core = unsigned[:-1] if unsigned[-1:] in "fFlL" else unsigned
+        try:
+            return sign * float(core)
+        except ValueError:
+            return None
+
+    suffix_match = re.search(r"(?:[uU](?:[lL]{1,2})?|[lL]{1,2}[uU]?)$", unsigned)
+    digits = unsigned[:suffix_match.start()] if suffix_match else unsigned
+    try:
+        if digits.lower().startswith("0x"):
+            value = int(digits[2:], 16)
+        elif digits.lower().startswith("0b"):
+            value = int(digits[2:], 2)
+        elif len(digits) > 1 and digits.startswith("0"):
+            value = int(digits, 8)
+        else:
+            value = int(digits, 10)
+        return sign * value
+    except ValueError:
+        return None
+
+
+def _format_number(value: int | float) -> str:
+    if isinstance(value, int):
+        return str(value)
+    if not (float("-inf") < value < float("inf")):
+        raise ValueError("non-finite constant")
+    rendered = format(value, ".12g")
+    if "." not in rendered and "e" not in rendered.lower():
+        rendered += ".0"
+    return rendered
+
+
+def _fold(left: str, op: str, right: str) -> str | None:
+    a = _parse_number(left)
+    b = _parse_number(right)
+    if a is None or b is None:
+        return None
     try:
         if op == "+":
             value = a + b
@@ -146,11 +193,40 @@ def _fold(left: str, op: str, right: str) -> str | None:
         elif op == "/":
             if b == 0:
                 return None
-            value = a / b
+            if isinstance(a, int) and isinstance(b, int):
+                quotient = abs(a) // abs(b)
+                value = -quotient if (a < 0) != (b < 0) else quotient
+            else:
+                value = a / b
         elif op == "%":
             if b == 0:
                 return None
-            value = a % b
+            if isinstance(a, int) and isinstance(b, int):
+                quotient = abs(a) // abs(b)
+                quotient = -quotient if (a < 0) != (b < 0) else quotient
+                value = a - quotient * b
+            else:
+                import math
+                value = math.fmod(a, b)
+        elif op in {"&", "|", "^", "<<", ">>"}:
+            if not isinstance(a, int) or not isinstance(b, int):
+                return None
+            if op in {"<<", ">>"} and not 0 <= b < 64:
+                return None
+            if op == "&":
+                value = a & b
+            elif op == "|":
+                value = a | b
+            elif op == "^":
+                value = a ^ b
+            elif op == "<<":
+                value = a << b
+            else:
+                value = a >> b
+        elif op == "&&":
+            return "1" if a != 0 and b != 0 else "0"
+        elif op == "||":
+            return "1" if a != 0 or b != 0 else "0"
         elif op == "==":
             return "1" if a == b else "0"
         elif op == "!=":
@@ -165,26 +241,52 @@ def _fold(left: str, op: str, right: str) -> str | None:
             return "1" if a >= b else "0"
         else:
             return None
-    except (ArithmeticError, ValueError):
+    except (ArithmeticError, ValueError, OverflowError):
         return None
-    if not (float("-inf") < value < float("inf")):
+    if isinstance(value, float) and not (float("-inf") < value < float("inf")):
         return None
-    if value.is_integer():
-        return str(int(value))
-    return format(value, ".12g")
+    return _format_number(value)
+
+
+def _fold_unary(expression: str) -> str | None:
+    match = UNARY.fullmatch(expression.strip())
+    if not match:
+        return None
+    operator, operand = match.groups()
+    value = _parse_number(operand)
+    if value is None:
+        return None
+    try:
+        if operator == "!":
+            return "1" if value == 0 else "0"
+        if operator == "~" and isinstance(value, int):
+            return _format_number(~value)
+        if operator == "+":
+            return _format_number(value)
+        if operator == "-":
+            return _format_number(-value)
+    except (ArithmeticError, ValueError, OverflowError):
+        return None
+    return None
 
 
 def _replace_constants(text: str, constants: dict[str, str]) -> str:
-    return IDENT.sub(lambda match: _value(match.group(0), constants), text)
+    # Do not substitute identifiers inside TAC string/character literals.
+    literal = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+    pieces = literal.split(text)
+    literals = literal.findall(text)
+    rendered: list[str] = []
+    for index, piece in enumerate(pieces):
+        rendered.append(IDENT.sub(lambda match: _value(match.group(0), constants), piece))
+        if index < len(literals):
+            rendered.append(literals[index])
+    return "".join(rendered)
 
 
 def _constant_truth(text: str) -> bool | None:
-    if not NUMBER.fullmatch(text.strip()):
-        return None
-    try:
-        return float(text.strip()) != 0.0
-    except ValueError:
-        return None
+    value = _parse_number(text.strip())
+    return None if value is None else value != 0
+
 
 
 def _transfer(block: BasicBlock, incoming: dict[str, str]) -> dict[str, str]:
@@ -197,6 +299,9 @@ def _transfer(block: BasicBlock, incoming: dict[str, str]) -> dict[str, str]:
         if assignment:
             target, rhs = assignment.groups()
             rhs = _replace_constants(rhs, constants)
+            unary = _fold_unary(rhs)
+            if unary is not None:
+                rhs = unary
             binary = BINARY.fullmatch(rhs)
             if binary:
                 left, operator, right = binary.groups()
@@ -206,8 +311,8 @@ def _transfer(block: BasicBlock, incoming: dict[str, str]) -> dict[str, str]:
                 # Unknown calls may mutate globals or values reachable by alias.
                 constants.clear()
                 constants.pop(target, None)
-            elif NUMBER.fullmatch(rhs):
-                constants[target] = rhs
+            elif _parse_number(rhs) is not None:
+                constants[target] = _format_number(_parse_number(rhs))
             else:
                 constants.pop(target, None)
             continue
@@ -304,6 +409,9 @@ def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
             if assignment:
                 target, rhs = assignment.groups()
                 rhs = _replace_constants(rhs, constants)
+                unary = _fold_unary(rhs)
+                if unary is not None:
+                    rhs = unary
                 binary = BINARY.fullmatch(rhs)
                 if binary:
                     left, operator, right = binary.groups()
@@ -314,8 +422,8 @@ def _global_constant_propagation(blocks: list[BasicBlock]) -> None:
                 if "call " in rhs:
                     constants.clear()
                     constants.pop(target, None)
-                elif NUMBER.fullmatch(rhs):
-                    constants[target] = rhs
+                elif _parse_number(rhs) is not None:
+                    constants[target] = _format_number(_parse_number(rhs))
                 else:
                     constants.pop(target, None)
             else:
@@ -428,14 +536,17 @@ def optimize_block(block: BasicBlock) -> BasicBlock:
             continue
         target, rhs = match.groups()
         rhs = _replace_constants(rhs, constants)
+        unary = _fold_unary(rhs)
+        if unary is not None:
+            rhs = unary
         binary = BINARY.fullmatch(rhs)
         if binary:
             left, operator, right = binary.groups()
             folded = _fold(left, operator, right)
             rhs = folded if folded is not None else rhs
         optimized.append(f"{target} = {rhs}")
-        if NUMBER.fullmatch(rhs):
-            constants[target] = rhs
+        if _parse_number(rhs) is not None:
+            constants[target] = _format_number(_parse_number(rhs))
         else:
             constants.pop(target, None)
     block.instructions = optimized
