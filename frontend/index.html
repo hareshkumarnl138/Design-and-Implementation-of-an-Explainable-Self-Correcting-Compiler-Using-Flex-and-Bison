@@ -54,7 +54,7 @@ async function callApi(path){
     results.append(panel);
    });
   }else{
-   status.textContent=data.count+" heuristic finding(s) reported. Compiler validation: "+(data.compiler_validation.valid?"passed":"failed");
+   status.textContent=data.count+" finding(s) reported. Compiler validation: "+(data.compiler_validation.valid?"passed":"failed");
    if(data.compiler_validation.stderr){const detail=document.createElement("pre");detail.textContent=data.compiler_validation.stderr;results.append(detail);}
    renderFindings(data.findings);
   }
