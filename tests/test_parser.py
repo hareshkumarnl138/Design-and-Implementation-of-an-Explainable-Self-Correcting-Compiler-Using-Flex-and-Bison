@@ -101,32 +101,32 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         output = result.stdout.decode()
         self.assertNotIn("target resolution pending", output)
-        self.assertRegex(output, r"goto L_end_while_\\d+ # break")
-        self.assertRegex(output, r"goto L_while_\\d+ # continue")
+        self.assertRegex(output, r"goto L_end_while_\d+ # break")
+        self.assertRegex(output, r"goto L_while_\d+ # continue")
 
     def test_tac_resolves_do_while_continue_to_condition(self):
         source = "int main(void) { int i = 0; do { i++; continue; } while (i < 5); return i; }"
         result = self.run_parser(source, "--tac")
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         output = result.stdout.decode()
-        self.assertRegex(output, r"goto L_do_condition_\\d+ # continue")
-        self.assertRegex(output, r"L_do_condition_\\d+:")
+        self.assertRegex(output, r"goto L_do_condition_\d+ # continue")
+        self.assertRegex(output, r"L_do_condition_\d+:")
 
     def test_tac_resolves_for_continue_to_step_expression(self):
         source = "int main(void) { int i = 0; for (i = 0; i < 5; i++) { if (i) continue; break; } return i; }"
         result = self.run_parser(source, "--tac")
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         output = result.stdout.decode()
-        self.assertRegex(output, r"goto L_for_step_\\d+ # continue")
-        self.assertRegex(output, r"goto L_end_for_\\d+ # break")
+        self.assertRegex(output, r"goto L_for_step_\d+ # continue")
+        self.assertRegex(output, r"goto L_end_for_\d+ # break")
 
     def test_tac_nested_loops_use_nearest_loop_targets(self):
         source = "int main(void) { int i = 0; int j = 0; while (i < 3) { for (j = 0; j < 2; j++) { break; } continue; } return 0; }"
         result = self.run_parser(source, "--tac")
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         output = result.stdout.decode()
-        self.assertRegex(output, r"goto L_end_for_\\d+ # break")
-        self.assertRegex(output, r"goto L_while_\\d+ # continue")
+        self.assertRegex(output, r"goto L_end_for_\d+ # break")
+        self.assertRegex(output, r"goto L_while_\d+ # continue")
         self.assertNotIn("target resolution pending", output)
 
 
