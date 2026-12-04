@@ -40,13 +40,13 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_global_constant_propagation_crosses_basic_blocks(self):
         source = (
-            "function main:\\n"
-            "x = 5\\n"
-            "goto L1\\n"
-            "L1:\\n"
-            "t1 = x + 2\\n"
-            "return t1\\n"
-            "end function main\\n"
+            "function main:\n"
+            "x = 5\n"
+            "goto L1\n"
+            "L1:\n"
+            "t1 = x + 2\n"
+            "return t1\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return 7", optimized)
@@ -54,32 +54,32 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_global_constant_meet_keeps_values_equal_on_all_branches(self):
         source = (
-            "function main:\\n"
-            "ifFalse condition goto L_else\\n"
-            "x = 7\\n"
-            "goto L_join\\n"
-            "L_else:\\n"
-            "x = 7\\n"
-            "L_join:\\n"
-            "t1 = x + 1\\n"
-            "return t1\\n"
-            "end function main\\n"
+            "function main:\n"
+            "ifFalse condition goto L_else\n"
+            "x = 7\n"
+            "goto L_join\n"
+            "L_else:\n"
+            "x = 7\n"
+            "L_join:\n"
+            "t1 = x + 1\n"
+            "return t1\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return 8", optimized)
 
     def test_global_constant_meet_drops_different_branch_values(self):
         source = (
-            "function main:\\n"
-            "ifFalse condition goto L_else\\n"
-            "x = 7\\n"
-            "goto L_join\\n"
-            "L_else:\\n"
-            "x = 9\\n"
-            "L_join:\\n"
-            "t1 = x + 1\\n"
-            "return t1\\n"
-            "end function main\\n"
+            "function main:\n"
+            "ifFalse condition goto L_else\n"
+            "x = 7\n"
+            "goto L_join\n"
+            "L_else:\n"
+            "x = 9\n"
+            "L_join:\n"
+            "t1 = x + 1\n"
+            "return t1\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("t1 = x + 1", optimized)
@@ -87,16 +87,16 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_constant_branch_prunes_unreachable_block(self):
         source = (
-            "function main:\\n"
-            "x = 4\\n"
-            "ifFalse x goto L_taken\\n"
-            "x = 5\\n"
-            "goto L_join\\n"
-            "L_taken:\\n"
-            "x = 10\\n"
-            "L_join:\\n"
-            "return x\\n"
-            "end function main\\n"
+            "function main:\n"
+            "x = 4\n"
+            "ifFalse x goto L_taken\n"
+            "x = 5\n"
+            "goto L_join\n"
+            "L_taken:\n"
+            "x = 10\n"
+            "L_join:\n"
+            "return x\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertNotIn("x = 5", optimized)
@@ -104,27 +104,27 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_global_dead_temporary_elimination_crosses_blocks(self):
         source = (
-            "function main:\\n"
-            "t1 = 2 + 3\\n"
-            "goto L1\\n"
-            "L1:\\n"
-            "x = t1\\n"
-            "return x\\n"
-            "end function main\\n"
+            "function main:\n"
+            "t1 = 2 + 3\n"
+            "goto L1\n"
+            "L1:\n"
+            "x = t1\n"
+            "return x\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertNotIn("t1 =", optimized)
         self.assertIn("return 5", optimized)
 
     def test_unused_call_result_is_preserved_for_side_effects(self):
-        source = "function main:\\nt1 = call notify, 0\\nreturn\\nend function main\\n"
+        source = "function main:\nt1 = call notify, 0\nreturn\nend function main\n"
         optimized, _ = optimize_tac(source)
         self.assertIn("t1 = call notify, 0", optimized)
 
     def test_constants_do_not_flow_between_functions(self):
         source = (
-            "function first:\\nx = 12\\nreturn x\\nend function first\\n"
-            "function second:\\nreturn x\\nend function second\\n"
+            "function first:\nx = 12\nreturn x\nend function first\n"
+            "function second:\nreturn x\nend function second\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return x", optimized)
@@ -148,14 +148,14 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_global_optimizer_converges_on_loop_back_edges(self):
         source = (
-            "function main:\\n"
-            "x = 1\\n"
-            "L_loop:\\n"
-            "t1 = x\\n"
-            "x = x + 1\\n"
-            "if x goto L_loop\\n"
-            "return t1\\n"
-            "end function main\\n"
+            "function main:\n"
+            "x = 1\n"
+            "L_loop:\n"
+            "t1 = x\n"
+            "x = x + 1\n"
+            "if x goto L_loop\n"
+            "return t1\n"
+            "end function main\n"
         )
         optimized, blocks = optimize_tac(source)
         self.assertIn("L_loop:", optimized)
