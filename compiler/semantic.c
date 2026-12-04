@@ -165,6 +165,24 @@ static int constant_truth(const AstNode *expression) {
     return -1;
 }
 
+
+static int is_loop_node(const AstNode *node) {
+    return node && (node->kind == AST_WHILE ||
+                    node->kind == AST_DO_WHILE ||
+                    node->kind == AST_FOR);
+}
+
+/* A break in a nested loop belongs to that inner loop, not this one. */
+static int has_break_for_current_loop(const AstNode *body) {
+    if (!body || is_loop_node(body)) return 0;
+    if (body->kind == AST_BREAK) return 1;
+    for (const AstNode *child = body->child; child; child = child->next) {
+        if (is_loop_node(child)) continue;
+        if (has_break_for_current_loop(child)) return 1;
+    }
+    return 0;
+}
+
 static const char *expr_type(const AstNode *n, Scope *s);
 static void visit_stmt(const AstNode *n, Scope *s);
 
@@ -364,24 +382,81 @@ static void visit_stmt(const AstNode *n, Scope *s) {
         init_snapshot_free(&else_state);
         break;
     }
-    case AST_WHILE: case AST_DO_WHILE: case AST_FOR: {
-        /* A while/for body may execute zero times. For now, loop writes are
-         * not propagated past the loop; reads inside the body are still
-         * checked in source order. This is conservative for definite assignment. */
-        InitSnapshot before = init_snapshot_take(s);
+    case AST_WHILE: {
+        const AstNode *condition = n->child;
+        const AstNode *body = condition ? condition->next : NULL;
+
+        /* A while condition executes at least once, even when its body
+         * executes zero times. Preserve only effects of that first test. */
+        if (condition) (void)expr_type(condition, s);
+        InitSnapshot after_first_test = init_snapshot_take(s);
+
         ++active_loop_depth;
-        for (const AstNode *c=n->child;c;c=c->next) {
-            if (c->kind==AST_DECLARATION || c->kind==AST_BLOCK ||
-                c->kind==AST_IF || c->kind==AST_WHILE ||
-                c->kind==AST_DO_WHILE || c->kind==AST_FOR ||
-                c->kind==AST_RETURN || c->kind==AST_BREAK ||
-                c->kind==AST_CONTINUE || c->kind==AST_EXPRESSION_STATEMENT)
-                visit_stmt(c,s);
-            else (void)expr_type(c,s);
-        }
+        if (body) visit_stmt(body, s);
         --active_loop_depth;
-        init_snapshot_restore(&before);
-        init_snapshot_free(&before);
+
+        /* The body is speculative: the condition may be false initially. */
+        init_snapshot_restore(&after_first_test);
+        init_snapshot_free(&after_first_test);
+        break;
+    }
+    case AST_DO_WHILE: {
+        const AstNode *body = n->child;
+        const AstNode *condition = body ? body->next : NULL;
+        int may_break = has_break_for_current_loop(body);
+        InitSnapshot before_body = init_snapshot_take(s);
+
+        /* A do-while body executes at least once. Its assignments therefore
+         * survive on normal condition exits. A current-loop break can exit
+         * before those assignments, so use the conservative incoming state. */
+        ++active_loop_depth;
+        if (body) visit_stmt(body, s);
+        --active_loop_depth;
+
+        if (may_break) init_snapshot_restore(&before_body);
+        InitSnapshot before_condition = init_snapshot_take(s);
+        if (condition) (void)expr_type(condition, s);
+
+        /* A break bypasses the condition, so its side effects are not
+         * definitely executed on every exit path. */
+        if (may_break) init_snapshot_restore(&before_condition);
+
+        init_snapshot_free(&before_condition);
+        init_snapshot_free(&before_body);
+        break;
+    }
+    case AST_FOR: {
+        const AstNode *init = n->child;
+        const AstNode *condition = init ? init->next : NULL;
+        const AstNode *step = condition ? condition->next : NULL;
+        const AstNode *body = step ? step->next : NULL;
+
+        /* A declaration in the for initializer is scoped to the loop. */
+        Scope *loop_scope = scope_new(s);
+        if (init && init->kind != AST_EMPTY) {
+            if (init->kind == AST_DECLARATION) visit_decl(init, loop_scope);
+            else (void)expr_type(init, loop_scope);
+        }
+
+        int condition_truth = 1; /* An omitted for-condition means true. */
+        if (condition && condition->kind != AST_EMPTY) {
+            (void)expr_type(condition, loop_scope);
+            condition_truth = constant_truth(condition);
+        }
+
+        /* Initializer and first condition evaluation are guaranteed. The
+         * body and step may execute zero times, so their writes do not flow
+         * to the statement following the loop. */
+        InitSnapshot after_init_and_test = init_snapshot_take(loop_scope);
+        ++active_loop_depth;
+        if (body && condition_truth != 0) visit_stmt(body, loop_scope);
+        if (step && step->kind != AST_EMPTY && condition_truth != 0)
+            (void)expr_type(step, loop_scope);
+        --active_loop_depth;
+
+        init_snapshot_restore(&after_init_and_test);
+        init_snapshot_free(&after_init_and_test);
+        scope_free(loop_scope);
         break;
     }
     case AST_RETURN: {
