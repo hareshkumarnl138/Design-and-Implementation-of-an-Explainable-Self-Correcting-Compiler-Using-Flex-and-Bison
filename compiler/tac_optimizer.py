@@ -15,6 +15,7 @@ COND_BRANCH = re.compile(
 ASSIGN = re.compile(r"^([A-Za-z_]\w*)\s*=\s*(.+)$")
 FLOAT_BODY = r"(?:(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)"
 INT_BODY = r"(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[0-7]*|[1-9]\d*)"
+FLOAT_LITERAL = re.compile(rf"^[+-]?{FLOAT_BODY}[fFlL]?$")
 NUMBER = re.compile(
     rf"^[+-]?(?:{FLOAT_BODY}[fFlL]?|{INT_BODY}(?:[uU](?:[lL]{{1,2}})?|[lL]{{1,2}}[uU]?)?)$"
 )
@@ -144,7 +145,7 @@ def _parse_number(token: str) -> int | float | None:
 
     unsigned = text.lstrip("+-")
     sign = -1 if text.startswith("-") else 1
-    if any(ch in unsigned for ch in ".eE") or unsigned[-1:] in "fFlL":
+    if FLOAT_LITERAL.fullmatch(text):
         core = unsigned[:-1] if unsigned[-1:] in "fFlL" else unsigned
         try:
             return sign * float(core)
