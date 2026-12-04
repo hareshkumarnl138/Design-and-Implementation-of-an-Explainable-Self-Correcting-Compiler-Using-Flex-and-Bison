@@ -175,7 +175,9 @@ static void flow_prepass_declaration(FlowGraph *graph, FlowScope *scope,
     for (const AstNode *item = declaration ? declaration->child : NULL;
          item; item = item->next) {
         if (item->kind != AST_DECLARATOR || !item->text) continue;
-        (void)flow_add_variable(graph, scope, item->text, global_declaration);
+        size_t declared = flow_add_variable(graph, scope, item->text,
+                                            global_declaration);
+        flow_bind(graph, item, declared);
         if (item->child)
             flow_prepass_expression(graph, scope, item->child);
     }
@@ -600,7 +602,8 @@ static void flow_analyze_graph(FlowGraph *graph, int entry) {
         fputs("CFG data-flow matrix is too large\n", stderr);
         return;
     }
-    size_t cells = node_count * variable_count;
+    const size_t stride = variable_count ? variable_count : 1;
+    size_t cells = node_count * stride;
     unsigned char *in = flow_calloc(cells, sizeof *in);
     unsigned char *out = flow_calloc(cells, sizeof *out);
     unsigned char *reachable = flow_calloc(node_count, sizeof *reachable);
@@ -610,8 +613,8 @@ static void flow_analyze_graph(FlowGraph *graph, int entry) {
 
     for (size_t i = 0; i < node_count; ++i) {
         for (size_t v = 0; v < variable_count; ++v) {
-            in[i * variable_count + v] = 1;  /* must-analysis top */
-            out[i * variable_count + v] = 1;
+            in[i * stride + v] = 1;  /* must-analysis top */
+            out[i * stride + v] = 1;
         }
         for (unsigned edge = 0; edge < graph->nodes[i].successor_count; ++edge) {
             int successor = graph->nodes[i].successors[edge];
@@ -659,8 +662,8 @@ static void flow_analyze_graph(FlowGraph *graph, int entry) {
         --queued_count;
         queued[current] = 0;
 
-        unsigned char *node_in = in + (size_t)current * variable_count;
-        unsigned char *node_out = out + (size_t)current * variable_count;
+        unsigned char *node_in = in + (size_t)current * stride;
+        unsigned char *node_out = out + (size_t)current * stride;
         int in_changed = 0;
         if (current == entry) {
             for (size_t v = 0; v < variable_count; ++v) {
@@ -678,7 +681,7 @@ static void flow_analyze_graph(FlowGraph *graph, int entry) {
                     int predecessor = predecessors[current].items[p];
                     if (reachable[predecessor])
                         value = (unsigned char)(value &&
-                            out[(size_t)predecessor * variable_count + v]);
+                            out[(size_t)predecessor * stride + v]);
                 }
                 if (node_in[v] != value) {
                     node_in[v] = value;
@@ -719,7 +722,7 @@ static void flow_analyze_graph(FlowGraph *graph, int entry) {
         if (!reachable[i]) continue;
         const FlowNode *node = &graph->nodes[i];
         if (node->operation == 1 && node->variable < variable_count &&
-            !in[i * variable_count + node->variable]) {
+            !in[i * stride + node->variable]) {
             const char *name = graph->variables[node->variable].name;
             diag_add("SEM013", SEV_WARNING, node->location, name,
                      "Variable '%s' may be read before it is initialized",
