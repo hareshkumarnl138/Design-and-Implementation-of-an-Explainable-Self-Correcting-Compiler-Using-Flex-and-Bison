@@ -138,3 +138,15 @@ If a candidate fails parsing or semantic analysis, the API preserves the origina
 4. Evaluate detection accuracy, successful repairs, and false-fix rate.
 
 See [the roadmap](docs/ROADMAP.md) and [architecture notes](docs/architecture.md).
+
+
+## Advanced semantic analysis (Stage 2)
+
+The semantic pass now checks declared function signatures at call sites:
+- Reports `SEM011` when a call supplies the wrong number of arguments.
+- Reports `SEM012` when an argument type is incompatible with its parameter.
+- Reports `SEM013` as a warning when a local variable may be read before initialization.
+- Tracks simple initialization through declaration initializers and direct assignments.
+- Parameters are considered initialized when a function body is analyzed.
+
+These are educational C-subset checks. Definite-assignment analysis is currently flow-insensitive and does not yet model all branches, loops, pointers, or arrays.
