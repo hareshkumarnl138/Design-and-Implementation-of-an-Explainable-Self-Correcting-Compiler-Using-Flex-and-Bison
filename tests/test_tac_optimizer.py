@@ -261,14 +261,14 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_call_preserves_non_escaped_local_scalar_constants(self):
         source = (
-            "function main:\\n"
-            "# declare int local\\n"
-            "local = 5\\n"
-            "param local\\n"
-            "t1 = call consume, 1\\n"
-            "t2 = local + 2\\n"
-            "return t2\\n"
-            "end function main\\n"
+            "function main:\n"
+            "# declare int local\n"
+            "local = 5\n"
+            "param local\n"
+            "t1 = call consume, 1\n"
+            "t2 = local + 2\n"
+            "return t2\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("param 5", optimized)
@@ -277,16 +277,16 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_call_invalidates_global_constant_but_preserves_local(self):
         source = (
-            "# declare int shared\\n"
-            "function main:\\n"
-            "# declare int local\\n"
-            "local = 5\\n"
-            "shared = 8\\n"
-            "t1 = call update_global, 0\\n"
-            "t2 = local + 1\\n"
-            "t3 = shared + 1\\n"
-            "return t2 + t3\\n"
-            "end function main\\n"
+            "# declare int shared\n"
+            "function main:\n"
+            "# declare int local\n"
+            "local = 5\n"
+            "shared = 8\n"
+            "t1 = call update_global, 0\n"
+            "t2 = local + 1\n"
+            "t3 = shared + 1\n"
+            "return t2 + t3\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("local = 5", optimized)
@@ -295,15 +295,15 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_call_invalidates_address_escaped_local_constant(self):
         source = (
-            "function main:\\n"
-            "# declare int local\\n"
-            "local = 5\\n"
-            "t1 = &local\\n"
-            "param t1\\n"
-            "t2 = call mutate, 1\\n"
-            "t3 = local + 1\\n"
-            "return t3\\n"
-            "end function main\\n"
+            "function main:\n"
+            "# declare int local\n"
+            "local = 5\n"
+            "t1 = &local\n"
+            "param t1\n"
+            "t2 = call mutate, 1\n"
+            "t3 = local + 1\n"
+            "return t3\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("t1 = &local", optimized)
@@ -312,27 +312,27 @@ class TacOptimizerTests(unittest.TestCase):
 
     def test_plain_call_preserves_unescaped_local_constants(self):
         source = (
-            "function main:\\n"
-            "# declare int local\\n"
-            "local = 11\\n"
-            "call notify, 0\\n"
-            "return local + 1\\n"
-            "end function main\\n"
+            "function main:\n"
+            "# declare int local\n"
+            "local = 11\n"
+            "call notify, 0\n"
+            "return local + 1\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return 12", optimized)
 
     def test_bitwise_and_does_not_mark_operand_as_address_escaped(self):
         source = (
-            "function main:\\n"
-            "# declare int left\\n"
-            "# declare int right\\n"
-            "left = 7\\n"
-            "right = 3\\n"
-            "t1 = left & right\\n"
-            "call notify, 0\\n"
-            "return t1\\n"
-            "end function main\\n"
+            "function main:\n"
+            "# declare int left\n"
+            "# declare int right\n"
+            "left = 7\n"
+            "right = 3\n"
+            "t1 = left & right\n"
+            "call notify, 0\n"
+            "return t1\n"
+            "end function main\n"
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return 3", optimized)
