@@ -20,6 +20,15 @@ class CompilerPipelineTests(unittest.TestCase):
         self.assertIn("function", result.stdout)
         self.assertIn("return", result.stdout)
 
+    def test_o1_preserves_non_escaped_fixture_locals_across_calls(self):
+        result = self.run_pipeline("-O1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("mask = 63", result.stdout)
+        self.assertNotIn("t7 = mask >= 10", result.stdout)
+        self.assertNotIn("t8 = ratio != 0.5", result.stdout)
+        self.assertNotIn("t9 = t7 && t8", result.stdout)
+        self.assertNotIn("ifFalse t9 goto", result.stdout)
+
     def test_o1_runs_optimizer_and_reports_blocks(self):
         result = self.run_pipeline("-O1", "--blocks", "--report")
         self.assertEqual(result.returncode, 0, result.stderr)
