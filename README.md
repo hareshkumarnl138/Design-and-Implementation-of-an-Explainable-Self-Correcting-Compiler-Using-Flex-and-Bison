@@ -435,3 +435,24 @@ python3 stage315_validate.py
 ```
 
 The report is written to `artifacts/stage315/stage315-report.json`. Automated tests are in `tests/test_project_analysis.py`.
+
+
+## Stage 3.16 — Whole-program interprocedural data-flow analysis
+
+Stage 3.16 indexes supplied file-scope scalar definitions, extracts direct global reads/writes from function ASTs, and propagates those effects through uniquely resolved project-local function calls until a fixed point is reached. Reports include per-function direct/transitive effects, global reader/writer maps, and writer-to-reader dependency edges. Repeated global definitions are flagged for review.
+
+New APIs:
+- \`POST /api/project/dataflow\` — whole-project global-variable and interprocedural effect analysis.
+- \`POST /api/project/repair/interprocedural\` — conservative compiler-diagnostic-driven global spelling proposals, each checked by re-analyzing the complete project. Original files are never modified automatically.
+
+Example:
+
+\`\`\`bash
+make interprocedural-analysis
+# Or:
+python3 stage316_validate.py
+\`\`\`
+
+The report is written to \`artifacts/stage316/stage316-report.json\`.
+
+This is a supported-subset analysis, not a complete C memory/linkage model. Pointer aliases, escaped addresses, arrays/aggregates, function pointers, indirect calls, concurrency, and complete \`extern\`/ABI semantics remain outside scope. Candidate repairs require human review; compiler acceptance is not proof of intended behaviour.
