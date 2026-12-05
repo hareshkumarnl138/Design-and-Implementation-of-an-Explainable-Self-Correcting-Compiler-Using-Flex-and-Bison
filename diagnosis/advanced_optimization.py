@@ -44,7 +44,7 @@ def analyze_tac_loops(tac):
         for tail in items:
             for head in tail.successors:
                 if head not in dom.get(tail.name,set()): continue
-                nodes={head,tail}; work=[tail]
+                nodes={head,tail.name}; work=[tail.name]
                 while work:
                     node=work.pop()
                     for p in pred.get(node,set()):
