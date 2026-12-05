@@ -190,6 +190,17 @@ static void gen_stmt_one(const AstNode *item, IrState *state) {
         const char *name = item->text ? item->text : "<anonymous>";
         emit("");
         emit("function %s:", name);
+        if (item->type_name)
+            emit("# return-type %s", item->type_name);
+        const AstNode *parameters = item->child;
+        if (parameters && parameters->kind == AST_PARAMETER_LIST) {
+            for (const AstNode *parameter = parameters->child;
+                 parameter; parameter = parameter->next) {
+                if (parameter->kind == AST_PARAMETER && parameter->type_name &&
+                    parameter->text)
+                    emit("# parameter %s %s", parameter->type_name, parameter->text);
+            }
+        }
         const AstNode *body = item->child;
         while (body && body->kind != AST_BLOCK) body = body->next;
         gen_stmt_one(body, state);
