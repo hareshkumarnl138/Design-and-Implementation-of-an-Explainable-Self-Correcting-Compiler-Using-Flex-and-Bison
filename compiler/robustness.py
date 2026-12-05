@@ -52,7 +52,7 @@ def generate_mutations(seed: int, count: int) -> list[RobustnessInput]:
         ("delete_rparen", lambda s: s.replace("if (value > 5)", "if (value > 5", 1), False),
         ("delete_rbrace", lambda s: s[:-1], False),
         ("insert_invalid_byte", lambda s: s.replace("value = 8", "value = @8", 1), False),
-        ("duplicate_operator", lambda s: s.replace("8 + 2", "8 + * 2", 1), False),
+        ("missing_operand", lambda s: s.replace("8 + 2", "8 + ;", 1), False),
         ("replace_operator", lambda s: s.replace("8 + 2", "8 * 2", 1), True),
         ("replace_comparison", lambda s: s.replace("value > 5", "value <= 5", 1), True),
         ("insert_parentheses", lambda s: s.replace("8 + 2", "(8 + 2)", 1), True),
