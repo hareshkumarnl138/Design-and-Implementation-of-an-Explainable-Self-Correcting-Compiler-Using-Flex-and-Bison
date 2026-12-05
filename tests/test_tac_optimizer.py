@@ -1,6 +1,7 @@
 import unittest
 
 from compiler.tac_optimizer import build_basic_blocks, optimize_tac
+from compiler.type_aware import TypeEnvironment, evaluate_expression, format_constant, parse_literal
 
 
 class TacOptimizerTests(unittest.TestCase):
@@ -336,6 +337,215 @@ class TacOptimizerTests(unittest.TestCase):
         )
         optimized, _ = optimize_tac(source)
         self.assertIn("return 3", optimized)
+
+    def test_signed_int_overflow_is_not_folded(self):
+        source = (
+            "function main:\n"
+            "# return-type int\n"
+            "# declare int value\n"
+            "value = 2147483647\n"
+            "t1 = value + 1\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("t1 = 2147483647 + 1", optimized)
+        self.assertIn("return t1", optimized)
+
+    def test_unsigned_int_addition_wraps_at_32_bits(self):
+        source = (
+            "function main:\n"
+            "# return-type unsigned int\n"
+            "# declare unsigned int value\n"
+            "value = 4294967295U\n"
+            "t1 = value + 1U\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 0", optimized)
+
+    def test_mixed_signed_unsigned_comparison_uses_unsigned_conversion(self):
+        source = (
+            "function main:\n"
+            "# return-type int\n"
+            "# declare int signed_value\n"
+            "# declare unsigned int unsigned_value\n"
+            "signed_value = -1\n"
+            "unsigned_value = 1U\n"
+            "t1 = signed_value < unsigned_value\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 0", optimized)
+
+    def test_unsigned_char_assignment_conversion_is_modulo_width(self):
+        source = (
+            "function main:\n"
+            "# return-type int\n"
+            "# declare unsigned char value\n"
+            "value = 0x1FF\n"
+            "return value\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("value = 255", optimized)
+        self.assertIn("return 255", optimized)
+
+    def test_signed_char_out_of_range_conversion_is_not_folded(self):
+        source = (
+            "function main:\n"
+            "# return-type int\n"
+            "# declare signed char value\n"
+            "value = 128\n"
+            "return value\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("value = 128", optimized)
+        self.assertIn("return value", optimized)
+
+    def test_short_and_unsigned_char_operands_are_integer_promoted(self):
+        source = (
+            "function main:\n"
+            "# return-type int\n"
+            "# declare unsigned char value\n"
+            "value = 255U\n"
+            "t1 = value + 1\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 256", optimized)
+
+    def test_long_width_differs_between_lp64_and_llp64(self):
+        source = (
+            "function main:\n"
+            "# return-type long\n"
+            "# declare long value\n"
+            "value = 4294967295L\n"
+            "return value\n"
+            "end function main\n"
+        )
+        lp64, _ = optimize_tac(source, target_abi="lp64")
+        llp64, _ = optimize_tac(source, target_abi="llp64")
+        self.assertIn("return 4294967295", lp64)
+        self.assertIn("value = 4294967295L", llp64)
+        self.assertIn("return value", llp64)
+
+    def test_float32_rounding_is_applied_after_each_operation(self):
+        source = (
+            "function main:\n"
+            "# return-type float\n"
+            "# declare float left\n"
+            "# declare float right\n"
+            "left = 0.1f\n"
+            "right = 0.2f\n"
+            "t1 = left + right\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 0.300000012", optimized)
+
+    def test_double_rounding_keeps_binary64_precision(self):
+        source = (
+            "function main:\n"
+            "# return-type double\n"
+            "# declare double left\n"
+            "# declare double right\n"
+            "left = 0.1\n"
+            "right = 0.2\n"
+            "t1 = left + right\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("return 0.30000000000000004", optimized)
+
+    def test_float_to_int_conversion_truncates_toward_zero(self):
+        source = (
+            "function main:\n"
+            "# return-type int\n"
+            "# declare int value\n"
+            "value = -3.9\n"
+            "return value\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("value = -3", optimized)
+        self.assertIn("return -3", optimized)
+
+    def test_int_to_float_conversion_rounds_to_float_precision(self):
+        source = (
+            "function main:\n"
+            "# return-type float\n"
+            "# declare float value\n"
+            "value = 16777217\n"
+            "return value\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("value = 16777216.0", optimized)
+        self.assertIn("return 16777216.0", optimized)
+
+    def test_float_overflow_is_not_folded(self):
+        source = (
+            "function main:\n"
+            "# return-type float\n"
+            "# declare float value\n"
+            "value = 3.4e38f\n"
+            "t1 = value * 2.0f\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("t1 = 3.39999995e+38 * 2.0", optimized)
+        self.assertIn("return t1", optimized)
+
+    def test_signed_division_minimum_by_negative_one_is_not_folded(self):
+        source = (
+            "function main:\n"
+            "t1 = -2147483648 / -1\n"
+            "return t1\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("t1 = -2147483648 / -1", optimized)
+
+    def test_long_double_is_not_folded_with_binary64_evaluator(self):
+        source = (
+            "function main:\n"
+            "# return-type long double\n"
+            "# declare long double value\n"
+            "value = 1.25L\n"
+            "return value\n"
+            "end function main\n"
+        )
+        optimized, _ = optimize_tac(source)
+        self.assertIn("value = 1.25L", optimized)
+        self.assertIn("return value", optimized)
+
+    def test_lp64_and_llp64_target_profiles_are_validated(self):
+        source = "function main:\nreturn 0\nend function main\n"
+        with self.assertRaises(ValueError):
+            optimize_tac(source, target_abi="ilp32")
+
+    def test_tac_parameter_and_return_type_metadata_are_read(self):
+        source = (
+            "function main:\n"
+            "# return-type unsigned short\n"
+            "# parameter unsigned char argument\n"
+            "return 257\n"
+            "end function main\n"
+        )
+        env = TypeEnvironment.from_lines(source.splitlines())
+        self.assertEqual(env.return_types["main"].bits, 16)
+        self.assertEqual(env.get("main", "argument").bits, 8)
+        result = evaluate_expression("257", {}, env, "main",
+                                     target_ctype=env.return_types["main"])
+        self.assertEqual(format_constant(result), "257")
 
     def test_does_not_fold_division_by_zero(self):
         optimized, _ = optimize_tac("function main:\nt1 = 4 / 0\nreturn t1\nend function main\n")
