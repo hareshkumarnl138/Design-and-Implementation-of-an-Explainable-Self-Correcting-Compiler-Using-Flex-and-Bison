@@ -336,3 +336,20 @@ python3 intelligent_fuzz.py --seed 31010 --cases 80
 ```
 
 The runner saves its summary and failures under `artifacts/stage310-failures/`. Regression-ready minimized sources and metadata are written separately under `artifacts/stage310-regressions/` when a failure is found. Generated programs target the implemented C subset; this is not unrestricted ISO C fuzzing or a sandbox for untrusted programs.
+
+
+## Stage 3.11 — Semantic-aware fault injection and automated repair validation
+
+The Stage 3.11 harness starts from a deterministic valid C-subset program and injects four controlled faults: a missing declaration semicolon, a one-character undeclared-identifier typo, a same-scope duplicate declaration, and a `break` outside a loop. It checks compiler diagnostics against the expected fault class, then runs the existing conservative repair engine.
+
+A repair is counted as successful only when the real Flex/Bison compiler accepts the complete candidate and its generated TAC output exactly matches the valid seed program. Ambiguous or intent-dependent semantic faults remain unchanged and are recorded for manual review; they are not silently auto-repaired. The harness writes mutated inputs, accepted repaired sources, per-case JSON metadata, and a campaign report under `artifacts/stage311-regressions/` and `artifacts/stage311-failures/`.
+
+Run the campaign after building the compiler:
+
+```bash
+make fault-injection
+# Equivalent direct command:
+python3 stage311_validate.py
+```
+
+The campaign covers a small, explicit set of supported-C-subset faults. TAC text equivalence is a targeted regression check for these controlled repairs, not a proof of general semantic equivalence or a substitute for native differential testing.
