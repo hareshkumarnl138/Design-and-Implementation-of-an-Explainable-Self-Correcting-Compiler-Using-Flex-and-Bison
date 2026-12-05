@@ -90,8 +90,14 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --blocks --report
 # For 64-bit Windows / MinGW (LLP64: long is 32-bit)
 python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --blocks --report
 
-# Differentially execute raw and optimized TAC and compare stdout + main return value
+# Compare raw and optimized TAC in the TAC virtual machine
 python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --validate
+
+# Compile the original C source with GCC/Clang and compare native output against both TAC versions
+python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --native-validate
+
+# Use a specific native compiler and a test matrix
+python3 compiler_pipeline.py source.c -O1 --target-abi llp64 --native-validate --native-compiler gcc --case '[0]' --case '[1]'
 
 # Run multiple main() argument cases (repeat --case; each value is a JSON array)
 python3 compiler_pipeline.py source.c -O1 --target-abi llp64 --validate --case '[0]' --case '[1]' --case '[-1]'
@@ -103,7 +109,10 @@ python3 compiler_pipeline.py source.c -O1 --target-abi llp64 --validate --case '
 - `--blocks` prints block successors to standard error.
 - `--report` prints TAC instruction counts before and after optimization to standard error.
 - `--validate` runs both raw `-O0` TAC and optimized `-O1` TAC through the differential TAC VM and compares observable standard output and `main()`'s return value. A mismatch exits with status 3 and prints the failing input case plus recent instruction traces.
-- Repeat `--case '[...]'` to supply different JSON arrays of scalar arguments to `main()`. With no `--case`, the validator runs once with no arguments. Validation requires `-O1`.
+- Repeat `--case '[...]'` to supply different JSON arrays of numeric scalar arguments to `main()`. With no `--case`, validators run once with no arguments. Both validation modes require `-O1`.
+- `--native-validate` compiles the original C source using GCC or Clang (default `cc`), then compares native stdout and process exit status against both raw and optimized TAC execution. It uses a generated wrapper to invoke supported scalar `main` parameters with the same values as the TAC VM.
+- `--native-compiler` selects the native C compiler; `--native-timeout` sets the timeout per native execution. Native validation requires a standard `int main(...)` and supported scalar parameters. Compilation/runtime failures and unsupported TAC fail closed.
+- **Safety:** native validation executes the source program with your user permissions. Only run it on source you trust. It is a bounded local check, not a sandbox.
 
 The `-O1` optimizer performs global CFG data-flow analysis independently for each function. Constant facts are intersected at control-flow joins; unknown calls invalidate globals and address-taken locals while preserving non-escaped local scalar constants; temporary liveness is solved backwards over CFG successors.
 ## Run the diagnosis and repair API
@@ -254,3 +263,19 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64
 ```
 
 The validator is a subset-level TAC interpreter, not a native binary equivalence proof. It does not support all C operations: notably pointer and array memory operations, arbitrary external libraries, interactive input, filesystem effects, signals, concurrency, and the complete C execution environment are outside its model. Passing validation proves that raw and optimized TAC agree for the tested cases within this VM's supported subset; it does not prove equivalence for all possible inputs or undefined/implementation-defined C behavior. Pair it with compiler tests and native tests for production-level confidence.
+
+
+## Stage 3.6 — Native execution-based validation
+
+The native validator compiles the original C source separately with GCC/Clang, renaming the source `main` entry and generating a small wrapper that passes the same supported numeric scalar test arguments to it. It compares the native process's standard output and exit status with:
+1. The raw, unoptimized TAC run in the TAC VM.
+2. The optimized TAC run in the TAC VM.
+
+This three-way comparison helps distinguish a TAC-generation/VM mismatch (raw TAC differs from native C) from a potential optimizer regression (raw matches native but optimized does not). It supports a standard `int main(...)` with supported scalar parameters, repeatable numeric `--case` inputs, bounded execution time, and the scalar TAC/output subset already handled by the TAC VM. Unsupported function signatures or instructions fail closed.
+
+Example:
+```bash
+python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --native-validate --native-compiler gcc
+```
+
+Native validation executes compiled user code with the invoking user's permissions; it is not a security sandbox. Only use it with source code you trust. It does not prove equivalence for every possible input or for C features outside the TAC VM's supported subset.
