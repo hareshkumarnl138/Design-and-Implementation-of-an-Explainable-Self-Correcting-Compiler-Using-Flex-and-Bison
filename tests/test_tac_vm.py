@@ -2,6 +2,7 @@ import unittest
 
 from compiler.tac_optimizer import optimize_tac
 from compiler.tac_vm import UnsupportedTAC, compare_tac, execute_tac
+from compiler_pipeline import DEFAULT_COMPILER, ROOT, compile_to_tac
 
 
 class DifferentialValidationTests(unittest.TestCase):
@@ -69,6 +70,16 @@ class DifferentialValidationTests(unittest.TestCase):
         self.assertEqual(report.cases[0].raw.stdout, "answer=42\n")
         self.assertEqual(report.cases[0].optimized.stdout, "answer=42\n")
         self.assertEqual(report.cases[0].raw.return_value, 42)
+
+    def test_repository_fixture_matches_and_produces_expected_output(self):
+        source = ROOT / "tests" / "fixtures" / "valid_basic.c"
+        raw = compile_to_tac(str(source), DEFAULT_COMPILER)
+        optimized, _ = optimize_tac(raw, target_abi="llp64")
+        report = compare_tac(raw, optimized, target_abi="llp64")
+        self.assertTrue(report.passed, report.cases[0].reason)
+        self.assertEqual(report.cases[0].raw.stdout, "factorial(5) = 120\n")
+        self.assertEqual(report.cases[0].optimized.stdout, "factorial(5) = 120\n")
+        self.assertEqual(report.cases[0].raw.return_value, 0)
 
     def test_differential_report_detects_observable_mismatch(self):
         raw = "function main:\n# return-type int\nreturn 3\nend function main\n"
