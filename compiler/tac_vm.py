@@ -300,6 +300,9 @@ class TACMachine:
             if self.steps_left < 0:
                 raise UnsupportedTAC("TAC execution step limit exceeded")
             line = instructions[pc]
+            if LABEL.match(line):
+                pc += 1
+                continue
             self.trace.append(f"{name}:{pc}: {line}")
             if len(self.trace) > 40:
                 self.trace.pop(0)
