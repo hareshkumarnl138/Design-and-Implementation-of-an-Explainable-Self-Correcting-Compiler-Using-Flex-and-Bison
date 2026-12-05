@@ -21,7 +21,7 @@ PARSER_OBJS := $(COMMON_OBJS) $(BUILD)/ast.o $(BUILD)/semantic.o $(BUILD)/cfg.o 
 LEXER := $(BUILD)/lexer
 PARSER := $(BUILD)/parser
 
-.PHONY: all clean
+.PHONY: all clean sanitizer
 all: $(LEXER) $(PARSER)
 
 $(LEXER): $(LEXER_OBJS)
@@ -59,6 +59,9 @@ FORCE:
 
 $(BUILD): FORCE
 	mkdir -p $@
+
+sanitizer: clean
+	$(MAKE) SANITIZE=1 all
 
 clean:
 	rm -rf $(BUILD)
