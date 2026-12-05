@@ -116,3 +116,22 @@ Added `diagnosis/project_analysis.py` to parse submitted `.c` translation units 
 Added `POST /api/project/analyze` and `POST /api/project/repair`. The repair layer proposes only unique, same-arity function-name suggestions, applies each suggestion to an in-memory project copy, and re-analyzes every translation unit before marking it eligible. It never modifies submitted project files automatically. Similarity is not proof of programmer intent, so every proposal remains subject to human review.
 
 Scope limitation: the existing Flex/Bison grammar handles function definitions but not full C prototypes/declarations. Headers are currently dependency-indexed rather than parsed, and complete C linkage, macro, type/ABI and external-library resolution are not claimed. Added `tests/test_project_analysis.py`, `stage315_validate.py`, `make project-analysis`, and CI execution.
+
+
+## Stage 3.16 — Whole-program interprocedural data-flow and global dependencies
+
+Added \`diagnosis/interprocedural_analysis.py\` to index file-scope scalar objects and compute direct global reads/writes for each function. Function-call edges propagate global effects through a monotone fixed-point solver, so callers inherit the effects of uniquely resolved project-local callees. The report includes per-function direct/transitive summaries, global reader/writer indexes, write-to-read dependency edges, convergence metadata, and warnings for repeated global definitions.
+
+Added \`POST /api/project/dataflow\` and \`POST /api/project/repair/interprocedural\`. The repair endpoint is deliberately conservative: it returns only compiler-diagnostic-driven unique global-name spelling proposals that pass whole-project re-analysis. It never edits submitted files automatically and does not claim semantic equivalence.
+
+Run the deterministic campaign with:
+
+\`\`\`bash
+make interprocedural-analysis
+# Or:
+python3 stage316_validate.py
+\`\`\`
+
+The report is written to \`artifacts/stage316/stage316-report.json\`. Tests are in \`tests/test_interprocedural_analysis.py\`.
+
+Limitations: the analysis is restricted to explicit scalar identifier references and uniquely resolved direct calls in the compiler's supported C subset. Pointer aliases, escaped addresses, arrays/aggregates, function pointers, indirect calls, concurrency, full \`extern\`/linkage semantics, and complete ISO C memory-model behaviour are not modelled. Global spelling proposals require human review.
