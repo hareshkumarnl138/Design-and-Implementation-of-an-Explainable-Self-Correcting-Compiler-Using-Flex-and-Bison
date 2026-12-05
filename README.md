@@ -370,3 +370,20 @@ python3 stage312_validate.py
 ```
 
 The campaign covers a missing-semicolon repair, a uniquely suggested identifier typo, and an ambiguous identifier typo. Compiler acceptance and TAC generation are required gates; broader native differential equivalence remains a separate validation step.
+
+
+## Stage 3.13 — Context-aware program repair and automated explanations
+
+Stage 3.13 adds `diagnosis/repair_context.py` to filter identifier-repair suggestions against declarations visible at the diagnostic location. The source-level scope model accounts for nested brace scopes, declaration order, and shadowing, while ignoring braces inside comments and string/character literals. It is intentionally conservative and limited to the scalar declaration subset; the compiler semantic pass remains authoritative.
+
+The Flask endpoint `POST /api/repair/explain` returns candidate-by-candidate unified diffs, repair rules, explanations, compiler/TAC validation status, and an audit note. The response explicitly labels semantic preservation as `not_proven`: compiler acceptance and TAC generation do not establish equivalence to the programmer's intended behaviour. Review diffs and run representative differential tests before accepting a repair.
+
+Run the context-aware regression campaign with:
+
+```bash
+make context-repair
+# Or:
+python3 stage313_validate.py
+```
+
+The campaign checks visible declarations, out-of-scope rejection, shadowing, and explanation safety claims. The complete tests are in `tests/test_repair_context.py`.
