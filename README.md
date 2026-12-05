@@ -404,3 +404,34 @@ python3 stage314_validate.py
 ```
 
 The JSON report is written to `artifacts/stage314/stage314-report.json`.
+
+
+## Stage 3.15 — Multi-file project analysis and cross-function dependencies
+
+Stage 3.15 adds `diagnosis/project_analysis.py` and two project endpoints:
+
+- `POST /api/project/analyze` — accepts a `files` object mapping relative paths to source text, parses every supplied `.c` translation unit, indexes function definitions, resolves project-local function calls, reports cross-file argument-count mismatches and duplicate definitions, and builds caller/dependency maps.
+- `POST /api/project/repair` — proposes a unique same-arity function-name correction when an unresolved call closely matches a function defined elsewhere in the supplied project. Each proposal is applied only to an in-memory copy and the entire project is re-analyzed. No source is changed automatically.
+
+Quoted `.h` includes are indexed as dependency edges and include cycles are reported. Header prototypes are not parsed or used for signature resolution: the current Flex/Bison grammar supports function definitions rather than full C declarations/prototypes. External library calls and definitions omitted from the submitted project may therefore remain unresolved warnings. Function-name suggestions require human confirmation because a similar name is not proof of programmer intent.
+
+Example API payload:
+
+```json
+{
+  "files": {
+    "src/main.c": "int main(void) { return add(1, 2); }",
+    "src/math.c": "int add(int a, int b) { return a + b; }"
+  }
+}
+```
+
+Run the Stage 3.15 campaign:
+
+```bash
+make project-analysis
+# Or:
+python3 stage315_validate.py
+```
+
+The report is written to `artifacts/stage315/stage315-report.json`. Automated tests are in `tests/test_project_analysis.py`.
