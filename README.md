@@ -14,7 +14,7 @@ A compiler project for a defined subset of C. It combines a Flex lexer, Bison pa
 - AST nodes for declarations, functions, blocks, control flow, and expressions
 - Initial semantic checks for undeclared identifiers, same-scope redeclarations, invalid function calls, return-type errors, and `break`/`continue` used outside loops
 - Three-address code generation for supported expressions, assignments, calls, returns, branches, and loops, with nearest-loop `break` targets and correct `continue` targets for `while`, `do-while`, and `for`
-- TAC optimizer with per-function CFG construction, global constant propagation/folding across blocks, decimal scientific-float and C integer-base literal support, arithmetic/comparison/bitwise/logical operator folding, unary folding, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination; end-to-end `compiler_pipeline.py` supports `-O0` and `-O1`
+- TAC optimizer with per-function CFG construction, target-aware C scalar constants, width/signedness-aware integer folding, assignment/return conversions, float32/binary64 rounding, call-aware propagation, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination; end-to-end `compiler_pipeline.py` supports `-O0` and `-O1`
 - Explainable Python heuristic diagnosis enriched with compiler semantic findings (undeclared names and same-scope redeclarations), including typo hints only when a single declared name is the uniquely closest match; ambiguous matches are explained without guessing
 - Conservative repair candidate generation
 - Compiler-backed validation of repair candidates using the Flex/Bison parser and semantic pass
@@ -86,10 +86,14 @@ Generate optimized TAC with a basic-block/CFG summary and instruction-count repo
 
 ```bash
 python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --blocks --report
+
+# For 64-bit Windows / MinGW (LLP64: long is 32-bit)
+python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --blocks --report
 ```
 
 - `-O0` emits the parser's original TAC.
-- `-O1` applies global constant propagation/folding, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination.
+- `-O1` applies type-aware global propagation/folding, constant-branch pruning, unreachable-block elimination, and CFG-wide dead-temporary elimination.
+- `--target-abi lp64` uses 64-bit `long` (typical 64-bit Unix); `--target-abi llp64` uses 32-bit `long` and 64-bit pointers (64-bit Windows / MinGW). The default is `lp64`.
 - `--blocks` prints block successors to standard error.
 - `--report` prints TAC instruction counts before and after optimization to standard error.
 
@@ -212,3 +216,16 @@ The optimizer now models unknown function calls with targeted invalidation rathe
 - Indirect and unknown calls use the same conservative global/escaped invalidation policy.
 
 The TAC format uses source names rather than unique symbol IDs. If a local shadows a global with the same spelling, the optimizer conservatively invalidates that spelling after calls. Pointer alias analysis beyond explicit address-taking, static-local storage, volatile/atomic access, and full C memory-model rules remain outside this educational subset.
+
+
+### Type-aware and overflow-safe TAC optimization (Stage 3.4)
+
+The TAC generator emits function return and parameter type metadata, and the optimizer reads scalar declaration metadata from TAC comments. The constant evaluator supports two explicit data models:
+- `lp64`: 32-bit `int`, 64-bit `long`, 64-bit `long long`.
+- `llp64`: 32-bit `int`, 32-bit `long`, 64-bit `long long` (64-bit Windows / MinGW).
+
+The evaluator applies C integer literal candidate rules for decimal and non-decimal constants, integer promotions, the usual arithmetic conversions, signed/unsigned result types, unsigned modulo arithmetic, and target-width conversion at assignments and returns. Signed overflow and undefined integer operations are not folded. Out-of-range conversion to a signed integer is left unchanged rather than assuming a target-specific result.
+
+Floating-point constants use binary32 rounding for `float` and binary64 rounding for `double`; each folded floating operation is rounded to its result type. Float-to-integer conversion truncates toward zero when the result is in range. Non-finite values, float overflow, division by zero, and unsupported `long double` evaluation are left unfurled.
+
+Select the ABI matching the compiler that produced the TAC. This implementation is intentionally conservative and is not a complete ISO C implementation: it does not model every rank/conversion extension, target-specific floating environment, excess precision mode, signed-char choice, pointer representation, or all implementation-defined and undefined behaviours. Long double is not folded.
