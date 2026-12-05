@@ -473,3 +473,17 @@ python3 stage317_validate.py
 The report is written to \`artifacts/stage317/stage317-report.json\`.
 
 No source or TAC optimization is automatically applied. The current analysis is limited to the supported C subset and does not prove purity in the presence of pointers, aliases, I/O, allocation, external calls, volatile/atomic state, signals, or concurrency. Recommendations require review and separate behavioral validation.
+
+
+## Stage 3.18 — Interprocedural program slicing and dead-code analysis
+
+The `POST /api/project/slicing` endpoint builds statement-level def-use dependency edges, backward slices from detected observable sinks, and interprocedural call dependencies across supplied translation units. Potentially dead local definitions are review-only candidates; no source changes are made. The Stage 3.18 campaign also compares native C execution with raw and optimized TAC:
+
+```bash
+make
+make program-slicing
+python stage318_validate.py --report artifacts/stage318/stage318-report.json
+python -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+The analysis uses a conservative source-order approximation, not full CFG reaching-definitions. Pointer/alias effects, shadowed-name binding, arbitrary external effects and complete C semantics are not proven. Differential success covers only the selected fixture and supported TAC/native VM cases.
