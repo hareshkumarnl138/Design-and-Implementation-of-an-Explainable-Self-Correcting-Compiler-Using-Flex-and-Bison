@@ -29,6 +29,7 @@ from diagnosis.ssa_analysis import analyze_source_ssa
 from diagnosis.advanced_optimization import analyze_advanced_project
 from diagnosis.memory_ssa import build_memory_ssa, analyze_memory_dependence
 from diagnosis.licm_transform import alias_classify, transform_licm
+from diagnosis.interprocedural_memory import analyze_project_memory
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -215,6 +216,29 @@ def api_project_licm():
     return jsonify({"ok": all(v.get("ok", False) for v in results.values()),
                     "files": results, "source_files_modified": False,
                     "verification_note": "TAC transformation is returned for review; use differential validation before execution."})
+
+
+
+@app.post("/api/project/interprocedural-memory")
+def api_project_interprocedural_memory():
+    files, error = read_project_files()
+    if error: return error
+    from diagnosis.repair import resolve_parser_path
+    parser = resolve_parser_path()
+    tac_by_file = {}
+    try:
+        for path, source in sorted(files.items()):
+            if not path.lower().endswith(".c"): continue
+            run = subprocess.run([str(parser.resolve()), "--tac", "-"], input=source,
+                text=True, capture_output=True, cwd=ROOT, timeout=10.0, check=False)
+            if run.returncode:
+                return jsonify({"ok": False, "path": path,
+                    "diagnostic": run.stderr.strip() or run.stdout.strip()}), 400
+            tac_by_file[path] = run.stdout
+        result = analyze_project_memory(files, tac_by_file)
+    except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({**result, "source_files_modified": False})
 
 
 @app.post("/api/diagnose")

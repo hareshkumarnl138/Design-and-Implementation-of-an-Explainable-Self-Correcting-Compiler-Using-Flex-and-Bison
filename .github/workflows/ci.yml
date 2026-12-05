@@ -55,7 +55,9 @@ jobs:
         run: python stage321_validate.py --report artifacts/stage321/stage321-report.json
       - name: Run Stage 3.22 alias-aware LICM and differential validation
         run: python stage322_validate.py --report artifacts/stage322/stage322-report.json
-      - name: Upload Stage 3.9 through 3.22 test artifacts
+      - name: Run Stage 3.23 interprocedural Memory SSA and points-to campaign
+        run: python stage323_validate.py --report artifacts/stage323/stage323-report.json
+      - name: Upload Stage 3.9 through 3.23 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:

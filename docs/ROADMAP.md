@@ -170,3 +170,8 @@ Limitations: this does not implement full pointer/heap/aggregate alias analysis 
 ## Stage 3.22 — Alias-aware LICM and preheader construction
 
 Added a conservative alias classifier and an executable TAC LICM pass. The pass detects natural loops, rejects call/memory-effect loops, hoists pure scalar temporary expressions only when their dependencies are loop-invariant, creates a dedicated preheader, and redirects external branches. Added `POST /api/project/licm`, `stage322_validate.py`, unit tests, a Make target and CI campaign. Raw and transformed TAC are compared in the deterministic TAC VM. The alias model is bounded and is not a complete points-to analysis; unsupported loop shapes are left unchanged.
+
+
+## Stage 3.23 — Interprocedural memory and alias-aware motion screening
+
+Added interprocedural global effect propagation, bounded address-escape/indirection tracking, per-function Memory SSA events with imported unique-callee effects, conservative unknown-call clobbers, and advisory memory-dependence-aware global code-motion candidates. Added `POST /api/project/interprocedural-memory`, deterministic validation, tests, Make target and CI campaign. No code motion is applied in this stage; candidates are reported for review and later transformation work.
