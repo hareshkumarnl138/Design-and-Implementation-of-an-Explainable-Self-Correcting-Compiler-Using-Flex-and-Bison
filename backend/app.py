@@ -12,6 +12,7 @@ if str(ROOT) not in sys.path:
 from diagnosis.diagnose import diagnose
 from diagnosis.repair import repair_source, validate_source
 from diagnosis.repair_ranking import validate_and_rank_candidates
+from diagnosis.repair_context import explain_repair
 from diagnosis.semantic_hints import compiler_findings
 
 app = Flask(__name__)
@@ -122,6 +123,40 @@ def api_ranked_repair():
         "source": source,
         **result,
         "note": result["selection_note"] + " Review the recommended source before applying it.",
+    })
+
+
+@app.post("/api/repair/explain")
+def api_repair_explain():
+    """Return ranked candidates with human-readable diffs and safety caveats."""
+    source, error = read_source()
+    if error:
+        return error
+    result = validate_and_rank_candidates(source)
+    explanations = []
+    for candidate in result["candidates"]:
+        explanations.append({
+            "candidate_id": candidate["candidate_id"],
+            **explain_repair(
+                source,
+                candidate["source"],
+                rule=candidate["rule"],
+                explanation=candidate["explanation"],
+                compiler_validated=candidate["compiler_validated"],
+                tac_generated=candidate["tac_generated"],
+                confidence_score=candidate["confidence_score"],
+            ),
+        })
+    return jsonify({
+        "source": source,
+        "safe_to_apply": result["safe_to_apply"],
+        "recommended_source": result["recommended_source"],
+        "selection_note": result["selection_note"],
+        "candidate_explanations": explanations,
+        "audit_note": (
+            "The original source is never overwritten by this endpoint. "
+            "Semantic preservation is not claimed solely from compiler acceptance."
+        ),
     })
 
 
