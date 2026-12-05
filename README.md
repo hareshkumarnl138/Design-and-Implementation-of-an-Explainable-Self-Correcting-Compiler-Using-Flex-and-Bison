@@ -387,3 +387,20 @@ python3 stage313_validate.py
 ```
 
 The campaign checks visible declarations, out-of-scope rejection, shadowing, and explanation safety claims. The complete tests are in `tests/test_repair_context.py`.
+
+
+## Stage 3.14 — Advanced semantic repair and regression-based behaviour verification
+
+Stage 3.14 uses compiler-emitted CFG definite-assignment diagnostics (`SEM013`) to propose conservative scalar initializer repairs. Candidate generation is restricted to visible, supported scalar declarations with a simple uninitialized declarator; complex and ambiguous declarations remain manual-review cases.
+
+The new `POST /api/repair/semantic` endpoint requires explicit regression cases containing `args`, `expected_stdout`, and `expected_exit_code`. A candidate is eligible only when it passes the compiler, raw TAC, optimized TAC, and native execution against every supplied expected result. This is a contract check, not proof of equivalence to the original program: initializing an indeterminate value intentionally changes its fallback behaviour, so the user must review and approve the proposed change.
+
+Run the deterministic Stage 3.14 campaign with:
+
+```bash
+make semantic-repair
+# Or:
+python3 stage314_validate.py
+```
+
+The JSON report is written to `artifacts/stage314/stage314-report.json`.
