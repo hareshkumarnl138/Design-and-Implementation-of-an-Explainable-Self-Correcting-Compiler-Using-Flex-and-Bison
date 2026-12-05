@@ -86,7 +86,7 @@ class DifferentialValidationTests(unittest.TestCase):
         )
         report = compare_tac(tac, tac)
         self.assertFalse(report.passed)
-        self.assertIn("array load/store", report.cases[0].reason)
+        self.assertIn("unsupported TAC instruction", report.cases[0].reason)
 
     def test_execute_tac_returns_captured_output_and_trace(self):
         tac = (
