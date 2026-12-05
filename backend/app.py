@@ -1,5 +1,6 @@
 """Flask API and same-origin browser UI for diagnosis and validated repair."""
 from pathlib import Path
+import subprocess
 import re
 import sys
 
