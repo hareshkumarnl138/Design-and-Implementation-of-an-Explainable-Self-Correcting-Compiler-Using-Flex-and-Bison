@@ -90,7 +90,7 @@ def inline_leaf_calls(tac,*,target_abi="lp64"):
         cm=CALL.match(s)
         if cm:
             target,callee,count=cm.groups();count=int(count);args=pending[-count:] if count else []
-            if callee in funcs and len(args)==count and all(re.fullmatch(r"[A-Za-z_]\\w*|[-+]?\\d+(?:\\.\\d+)?", a.strip()) for a in args) and _inlineable(funcs[callee],_summary(callee,funcs[callee])):
+            if callee in funcs and len(args)==count and all(re.fullmatch(r"[A-Za-z_]\w*|[-+]?\d+(?:\.\d+)?", a.strip()) for a in args) and _inlineable(funcs[callee],_summary(callee,funcs[callee])):
                 params=[PARAMETER.match(x).group(1) for x in funcs[callee] if PARAMETER.match(x)]
                 if len(params)==count:
                     mapping=dict(zip(params,args));tempmap={}
