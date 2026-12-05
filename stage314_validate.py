@@ -17,14 +17,13 @@ SOURCE = (
     "    if (input > 0) {\n"
     "        result = input;\n"
     "    }\n"
-    '    printf("%d\\n", result);\n'
-    "    return 0;\n"
+    "    return result;\n"
     "}\n"
 )
 CASES = [
-    {"args": [-1], "expected_stdout": "0\n", "expected_exit_code": 0},
-    {"args": [0], "expected_stdout": "0\n", "expected_exit_code": 0},
-    {"args": [3], "expected_stdout": "3\n", "expected_exit_code": 0},
+    {"args": [-1], "expected_stdout": "", "expected_exit_code": 0},
+    {"args": [0], "expected_stdout": "", "expected_exit_code": 0},
+    {"args": [3], "expected_stdout": "", "expected_exit_code": 3},
 ]
 
 
