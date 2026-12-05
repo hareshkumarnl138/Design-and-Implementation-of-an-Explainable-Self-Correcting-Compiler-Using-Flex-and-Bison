@@ -11,6 +11,7 @@ if str(ROOT) not in sys.path:
 
 from diagnosis.diagnose import diagnose
 from diagnosis.repair import repair_source, validate_source
+from diagnosis.repair_ranking import validate_and_rank_candidates
 from diagnosis.semantic_hints import compiler_findings
 
 app = Flask(__name__)
@@ -107,6 +108,20 @@ def api_confirm_semantic_repair():
     return jsonify({
         "changed": True, "source": candidate, "validation": validation,
         "note": f"Replaced '{identifier}' with '{replacement}'. The selected correction passed compiler validation."
+    })
+
+
+@app.post("/api/repair/ranked")
+def api_ranked_repair():
+    """Return explainable ranked repair candidates without silently editing source."""
+    source, error = read_source()
+    if error:
+        return error
+    result = validate_and_rank_candidates(source)
+    return jsonify({
+        "source": source,
+        **result,
+        "note": result["selection_note"] + " Review the recommended source before applying it.",
     })
 
 
