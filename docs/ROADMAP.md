@@ -88,3 +88,10 @@ Implemented a seeded grammar-based generator for the supported C subset, AST nod
 ## Stage 3.11 — Semantic-aware fault injection and automated repair validation
 
 Implemented deterministic syntax and semantic fault fixtures, compiler-diagnostic classification, integration with the existing conservative repair engine, compiler-backed acceptance checks, and TAC-output equivalence checks against the valid seed program. Two clear local edits (missing semicolon and unique identifier typo) are expected to be repaired and validated; duplicate declarations and `break` outside a loop remain suggestion/manual-review cases because automatic edits would require guessing programmer intent. Mutated fixtures, accepted repairs, and JSON reports are retained under `artifacts/stage311-regressions/`; unexpected failures are written under `artifacts/stage311-failures/`. Run with `make fault-injection`.
+
+
+## Stage 3.12 — Intelligent repair ranking, multi-candidate repair and confidence-based selection
+
+Implemented `diagnosis/repair_ranking.py` for deterministic candidate generation from conservative syntax edits and compiler-derived semantic spelling suggestions. Candidate scores combine diagnostic evidence, rule reliability, edit similarity, real compiler acceptance, and successful TAC generation. Compiler/TAC validation are hard eligibility gates. A recommendation is made only when the heuristic score reaches 0.78 and the margin over the next eligible candidate is at least 0.08; otherwise the original source is retained for manual review. Scores are explicitly heuristic ranking scores, not calibrated probabilities.
+
+Added `POST /api/repair/ranked`, the `stage312_validate.py` campaign, `tests/test_repair_ranking.py`, and the `make repair-ranking` target. The deterministic campaign checks unique safe repairs and ambiguous equal-ranking candidates. Run with `make repair-ranking`.
