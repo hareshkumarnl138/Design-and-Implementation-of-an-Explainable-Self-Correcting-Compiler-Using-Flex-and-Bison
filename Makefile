@@ -1,5 +1,5 @@
 # Top-level entry point.
-.PHONY: all build test robustness sanitizer-test fuzz clean
+.PHONY: all build test robustness sanitizer-test fuzz fault-injection clean
 
 all: build
 build:
@@ -16,6 +16,9 @@ robustness: build
 
 fuzz: build
 	python3 intelligent_fuzz.py --seed 31010 --cases 40
+
+fault-injection: build
+	python3 stage311_validate.py
 
 sanitizer-test:
 	$(MAKE) -C compiler clean
