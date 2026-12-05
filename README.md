@@ -89,6 +89,12 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --blocks --report
 
 # For 64-bit Windows / MinGW (LLP64: long is 32-bit)
 python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --blocks --report
+
+# Differentially execute raw and optimized TAC and compare stdout + main return value
+python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --validate
+
+# Run multiple main() argument cases (repeat --case; each value is a JSON array)
+python3 compiler_pipeline.py source.c -O1 --target-abi llp64 --validate --case '[0]' --case '[1]' --case '[-1]'
 ```
 
 - `-O0` emits the parser's original TAC.
@@ -96,6 +102,8 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64
 - `--target-abi lp64` uses 64-bit `long` (typical 64-bit Unix); `--target-abi llp64` uses 32-bit `long` and 64-bit pointers (64-bit Windows / MinGW). The default is `lp64`.
 - `--blocks` prints block successors to standard error.
 - `--report` prints TAC instruction counts before and after optimization to standard error.
+- `--validate` runs both raw `-O0` TAC and optimized `-O1` TAC through the differential TAC VM and compares observable standard output and `main()`'s return value. A mismatch exits with status 3 and prints the failing input case plus recent instruction traces.
+- Repeat `--case '[...]'` to supply different JSON arrays of scalar arguments to `main()`. With no `--case`, the validator runs once with no arguments. Validation requires `-O1`.
 
 The `-O1` optimizer performs global CFG data-flow analysis independently for each function. Constant facts are intersected at control-flow joins; unknown calls invalidate globals and address-taken locals while preserving non-escaped local scalar constants; temporary liveness is solved backwards over CFG successors.
 ## Run the diagnosis and repair API
@@ -229,3 +237,20 @@ The evaluator applies C integer literal candidate rules for decimal and non-deci
 Floating-point constants use binary32 rounding for `float` and binary64 rounding for `double`; each folded floating operation is rounded to its result type. Float-to-integer conversion truncates toward zero when the result is in range. Non-finite values, float overflow, division by zero, and unsupported `long double` evaluation are left unfurled.
 
 Select the ABI matching the compiler that produced the TAC. This implementation is intentionally conservative and is not a complete ISO C implementation: it does not model every rank/conversion extension, target-specific floating environment, excess precision mode, signed-char choice, pointer representation, or all implementation-defined and undefined behaviours. Long double is not folded.
+
+
+### Optimization validation and differential testing (Stage 3.5)
+
+The repository includes a deterministic TAC validation VM and a differential runner:
+- The same supported TAC program is executed before optimization and after `-O1`.
+- Each case compares captured standard output and `main()`'s return value.
+- The VM supports function calls within the TAC program, labels, conditional/unconditional branches, scalar assignments and expressions, loops, parameters, returns, and the basic output functions `printf`, `puts`, and `putchar`.
+- Use repeated `--case` JSON arrays to validate multiple sets of `main()` arguments. The validator prints the mismatching case and recent execution traces when observable behavior differs.
+- Unsupported TAC instructions or external functions fail closed. They are reported as failed/inconclusive validation, never as a pass.
+
+Example:
+```bash
+python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --validate --report
+```
+
+The validator is a subset-level TAC interpreter, not a native binary equivalence proof. It does not support all C operations: notably pointer and array memory operations, arbitrary external libraries, interactive input, filesystem effects, signals, concurrency, and the complete C execution environment are outside its model. Passing validation proves that raw and optimized TAC agree for the tested cases within this VM's supported subset; it does not prove equivalence for all possible inputs or undefined/implementation-defined C behavior. Pair it with compiler tests and native tests for production-level confidence.
