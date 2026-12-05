@@ -240,7 +240,7 @@ class TACMachine:
             if converted is None:
                 raise UnsupportedTAC(f"cannot convert assignment to {target_type.name}: {name}")
             value = converted
-        if name in self.types.locals.get(function_name, {}) or name.startswith("t"):
+        if name in self.types.locals.get(function_name, {}):
             values[name] = value
         elif name in self.globals:
             self.globals[name] = value
