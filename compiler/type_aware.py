@@ -499,10 +499,30 @@ def evaluate_expression(expression: str, constants: dict[str, TypedConstant],
     return _convert(value, target_type, env.abi) if target_type else value
 
 
-def format_constant(value: TypedConstant) -> str:
+def format_constant(value: TypedConstant) -> str | None:
+    """Render a literal without changing its C type on a later optimizer pass."""
     if isinstance(value.value, int):
-        return str(value.value)
+        ctype = value.ctype
+        if ctype.category != "integer":
+            return None
+        # The decimal token 2147483648 is long/long long, not int. There is
+        # no suffix that spells an int constant at INT_MIN, so keep the name.
+        if ctype.signed and ctype.rank == 3 and value.value == -(1 << (ctype.bits - 1)):
+            return None
+        rendered = str(value.value)
+        if ctype.rank == 4:
+            rendered += "L" if ctype.signed else "UL"
+        elif ctype.rank == 5:
+            rendered += "LL" if ctype.signed else "ULL"
+        elif ctype.rank == 3 and not ctype.signed:
+            rendered += "U"
+        return rendered
+
+    if value.ctype.category != "float":
+        return None
     rendered = format(value.value, ".17g" if value.ctype.bits == 64 else ".9g")
     if "." not in rendered and "e" not in rendered.lower():
         rendered += ".0"
+    if value.ctype.bits == 32:
+        rendered += "f"
     return rendered
