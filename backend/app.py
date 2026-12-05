@@ -23,6 +23,7 @@ from diagnosis.project_analysis import analyze_project, analyze_and_repair_proje
 from diagnosis.interprocedural_analysis import (
     analyze_interprocedural_project, analyze_and_repair_interprocedural_project,
 )
+from diagnosis.whole_program_semantics import analyze_whole_program_semantics
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -110,6 +111,18 @@ def api_project_interprocedural_repair():
         return error
     try:
         result = analyze_and_repair_interprocedural_project(files)
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@app.post("/api/project/semantics")
+def api_project_semantics():
+    files, error = read_project_files()
+    if error:
+        return error
+    try:
+        result = analyze_whole_program_semantics(files)
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(result)
