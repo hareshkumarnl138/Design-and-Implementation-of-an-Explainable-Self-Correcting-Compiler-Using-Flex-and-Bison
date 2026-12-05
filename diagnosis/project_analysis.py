@@ -191,6 +191,8 @@ def analyze_project(files: dict[str, str], *, timeout: float = 10.0) -> dict:
     trees: dict[str, dict] = {}
     parse_failures = []
     for path, source in sorted(normalized.items()):
+        if Path(path).suffix.lower() != ".c":
+            continue
         tree, diagnostic = _parse_translation_unit(path, source, timeout)
         if tree is None:
             parse_failures.append({
