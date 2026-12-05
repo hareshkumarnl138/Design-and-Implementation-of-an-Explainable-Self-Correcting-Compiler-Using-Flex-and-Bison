@@ -47,7 +47,9 @@ jobs:
         run: python stage317_validate.py --report artifacts/stage317/stage317-report.json
       - name: Run Stage 3.18 program slicing and optimization validation campaign
         run: python stage318_validate.py --report artifacts/stage318/stage318-report.json
-      - name: Upload Stage 3.9 through 3.17 test artifacts
+      - name: Run Stage 3.19 SSA and proof-guided DCE campaign
+        run: python stage319_validate.py --report artifacts/stage319/stage319-report.json
+      - name: Upload Stage 3.9 through 3.19 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:

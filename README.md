@@ -487,3 +487,17 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 The analysis uses a conservative source-order approximation, not full CFG reaching-definitions. Pointer/alias effects, shadowed-name binding, arbitrary external effects and complete C semantics are not proven. Differential success covers only the selected fixture and supported TAC/native VM cases.
+
+
+## Stage 3.19 — Path-sensitive SSA and proof-guided dead-code elimination
+
+The `POST /api/project/ssa` endpoint returns CFG-based SSA analysis for supplied C translation units, including dominators, dominance frontiers, phi nodes and predecessor-specific incoming versions. The conservative dead-code pass removes only unused pure scalar temporary assignments from TAC candidates; it retains calls and unknown effects. A differential campaign compares raw TAC with the candidate TAC:
+
+```bash
+make
+make ssa-analysis
+python stage319_validate.py --report artifacts/stage319/stage319-report.json
+python -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+The proof scope is limited to supported scalar TAC instructions. This is not a formal proof of full C observational equivalence; memory SSA, pointer aliases, volatile/atomic state, external effects and relational path-condition solving remain out of scope. Source files are never automatically modified.

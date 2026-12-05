@@ -1,5 +1,5 @@
 # Top-level entry point.
-.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair semantic-repair project-analysis interprocedural-analysis whole-program-semantics program-slicing clean
+.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair semantic-repair project-analysis interprocedural-analysis whole-program-semantics program-slicing ssa-analysis clean
 
 all: build
 build:
@@ -48,3 +48,6 @@ clean:
 
 program-slicing: build
 	python3 stage318_validate.py
+
+ssa-analysis: build
+	python3 stage319_validate.py

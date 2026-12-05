@@ -28,6 +28,7 @@ Each step should finish with a successful build, passing tests, and a commit. CI
 | 22 | Native execution-based validation | Implemented GCC/Clang compilation of original C, wrapper-based scalar main invocation, and three-way native/raw-TAC/optimized-TAC stdout and exit-status comparison; pointer/array memory operations, arbitrary I/O and full native sandboxing remain future work |
 | 23 | Automated test-case generation and randomized differential testing | Implemented seeded bounded C-subset generation over arithmetic, branches, and for/while/do-while loops; each case is compiled, optimized, natively executed and compared against both TAC paths; CI runs a reproducible 12-program seed |\n| 24 | Advanced randomized testing, edge-case generation and compiler robustness evaluation | Added deterministic profiles for nested control flow, safe integer boundaries, user-function calls, and branch/expression combinations; bounded parser/native execution; failing source and replay metadata can be saved; CI runs a fixed advanced campaign |
 | 25 | Interprocedural program slicing, dependency graphs and dead-code analysis | Implemented statement-level def-use graphs, backward slices, interprocedural call edges, advisory dead-definition findings and native/raw/optimized TAC differential validation; source is never changed automatically |
+| 26 | Path-sensitive data-flow, SSA and proof-guided dead-code elimination | Added CFG dominators, dominance frontiers, SSA versions and phi nodes at join points; conservative unused pure temporary elimination is validated against raw TAC execution before eligibility |
 
 ## Build and test
 
@@ -143,3 +144,8 @@ Limitations: the analysis is restricted to explicit scalar identifier references
 ## Stage 3.18 — Interprocedural program slicing and dead-code analysis
 
 Added `diagnosis/program_slicing.py` with statement-level definition/use extraction, intra-function data-dependency edges, backward slices from detected return/call/global-write sinks, project-local interprocedural call edges, and advisory dead-definition candidates. Added `POST /api/project/slicing`, `stage318_validate.py`, tests and `make program-slicing`. The campaign invokes the existing native/raw-TAC/optimized-TAC differential pipeline on a repository fixture. No source or TAC is rewritten. Def-use flow is a conservative source-order approximation, not full CFG reaching-definitions; name-based binding, aliasing and unmodelled external effects limit precision.
+
+
+## Stage 3.19 — Path-sensitive data-flow, SSA and proof-guided dead-code elimination
+
+Added `diagnosis/ssa_analysis.py` to construct SSA form over the existing TAC control-flow graph, compute dominators and dominance frontiers, place phi nodes at merge points, and preserve predecessor-specific incoming versions. A conservative TAC DCE pass removes only unused temporary assignments with pure scalar RHS expressions; calls, indexing, address expressions and other side-effecting/unknown forms are retained. The validation campaign compares raw TAC with the SSA-guided candidate using the existing TAC VM. `POST /api/project/ssa` exposes project-file analysis. This is not a proof over all ISO C semantics: memory SSA, aliasing and relational path constraints are outside the model.
