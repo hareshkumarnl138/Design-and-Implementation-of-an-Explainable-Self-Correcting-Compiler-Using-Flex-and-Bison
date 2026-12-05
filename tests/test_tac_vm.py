@@ -55,7 +55,7 @@ class DifferentialValidationTests(unittest.TestCase):
             "end function twice\n"
             "function main:\n"
             "# return-type int\n"
-            "param \\"answer=%d\\\\n\\"\n"
+            "param \"answer=%d\\n\"\n"
             "param 21\n"
             "t1 = call twice, 1\n"
             "param t1\n"
@@ -92,7 +92,7 @@ class DifferentialValidationTests(unittest.TestCase):
         tac = (
             "function main:\n"
             "# return-type int\n"
-            "param \\"ok\\\\n\\"\n"
+            "param \"ok\\n\"\n"
             "t1 = call printf, 1\n"
             "return 0\n"
             "end function main\n"
