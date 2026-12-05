@@ -39,7 +39,7 @@ class NativeValidationTests(unittest.TestCase):
         self.assertEqual(report.comparisons, 3)
         self.assertEqual(
             [case.native.stdout for case in report.cases],
-            ["flag=0\\n", "flag=1\\n", "flag=42\\n"],
+            ["flag=0\n", "flag=1\n", "flag=42\n"],
         )
         self.assertEqual([case.native.exit_code for case in report.cases], [0, 1, 42])
 
