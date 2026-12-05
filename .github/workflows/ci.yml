@@ -31,7 +31,9 @@ jobs:
         run: python robustness_validate.py --seed 39039 --stress-cases 24 --mutation-cases 24 --failure-dir artifacts/stage39-failures --report artifacts/stage39-report.json
       - name: Run Stage 3.10 grammar-based intelligent fuzz campaign
         run: python intelligent_fuzz.py --seed 31010 --cases 40 --failure-dir artifacts/stage310-failures --regression-dir artifacts/stage310-regressions
-      - name: Upload Stage 3.9 and 3.10 test artifacts
+      - name: Run Stage 3.11 semantic-aware fault injection and repair validation
+        run: python stage311_validate.py --regression-dir artifacts/stage311-regressions --failure-dir artifacts/stage311-failures
+      - name: Upload Stage 3.9, 3.10 and 3.11 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
