@@ -82,9 +82,9 @@ _FLOAT_TYPES = {"float", "double"}
 def _main_signature(raw_tac: str, target_abi: str) -> tuple[str, list[CType]]:
     types = TypeEnvironment.from_lines(raw_tac.splitlines(), target_abi)
     return_type = types.return_types.get("main")
-    if return_type is None or return_type.category != "integer" or return_type.bits != 32:
+    if return_type is None or return_type.name != "int":
         raise NativeValidationError(
-            "native validation supports main() with an int-compatible return type only"
+            "native validation supports the standard int main(...) return type only"
         )
 
     parameters: list[CType] = []
@@ -124,13 +124,9 @@ def _native_argument(value: Any) -> str:
             raise NativeValidationError("NaN and infinity are not supported as native test arguments")
         return format(value, ".17g")
     if isinstance(value, str):
-        # Strings are argv values, not source fragments. Limit them to a numeric
-        # spelling because the generated wrapper parses scalar C parameters.
-        if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", value.strip()):
-            raise NativeValidationError(
-                f"native scalar argument {value!r} must be a decimal number"
-            )
-        return value.strip()
+        raise NativeValidationError(
+            "native validation cases accept JSON numeric scalars, not string arguments"
+        )
     raise NativeValidationError(
         f"unsupported native argument type: {type(value).__name__}"
     )
@@ -203,12 +199,12 @@ def _resolve_executable(command: str) -> str:
 def _compile_native(source: Path, raw_tac: str, compiler: str,
                     target_abi: str, compile_timeout: float) -> tuple[Path, tempfile.TemporaryDirectory[str], tuple[str, ...]]:
     return_type, parameters = _main_signature(raw_tac, target_abi)
+    compiler_path = _resolve_executable(compiler)
     temp = tempfile.TemporaryDirectory(prefix="compiler-native-check-")
     root = Path(temp.name)
     wrapper = root / "native_wrapper.c"
     executable = root / ("native_program.exe" if os.name == "nt" else "native_program")
     wrapper.write_text(_wrapper_source(return_type, parameters), encoding="utf-8")
-    compiler_path = _resolve_executable(compiler)
     macro = "compiler_native_entry"
     command = (
         compiler_path, "-std=c11", "-O0", f"-Dmain={macro}",
