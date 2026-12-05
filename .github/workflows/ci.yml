@@ -25,6 +25,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Run seeded native randomized differential suite
         run: python randomized_validate.py --seed 7351 --cases 12 --target-abi lp64 --native-compiler gcc
+      - name: Run advanced randomized robustness campaign
+        run: python randomized_validate.py --seed 8128 --cases 12 --advanced --failure-dir artifacts/randomized-failures --target-abi lp64 --native-compiler gcc
 
   lexer-build:
     runs-on: ubuntu-latest
