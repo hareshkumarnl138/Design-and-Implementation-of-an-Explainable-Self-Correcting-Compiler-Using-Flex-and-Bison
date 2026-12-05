@@ -63,7 +63,7 @@ class TypeEnvironment:
                 if return_type.category != "unsupported":
                     env.return_types[active_function] = return_type
                 continue
-            parameter = re.match(r"^#\\s*parameter\\s+(.+?)\\s+([A-Za-z_]\\w*)$", line)
+            parameter = re.match(r"^#\s*parameter\s+(.+?)\s+([A-Za-z_]\w*)$", line)
             if active_function is not None and parameter:
                 parameter_type = parse_type_name(parameter.group(1), abi)
                 if parameter_type.category != "unsupported":
