@@ -97,10 +97,10 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64
 python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64 --native-validate
 
 # Use a specific native compiler and a test matrix
-python3 compiler_pipeline.py source.c -O1 --target-abi llp64 --native-validate --native-compiler gcc --case '[0]' --case '[1]'
+python3 compiler_pipeline.py tests/fixtures/native_args.c -O1 --target-abi llp64 --native-validate --native-compiler gcc --case '[0]' --case '[1]' --case '[42]'
 
 # Run multiple main() argument cases (repeat --case; each value is a JSON array)
-python3 compiler_pipeline.py source.c -O1 --target-abi llp64 --validate --case '[0]' --case '[1]' --case '[-1]'
+python3 compiler_pipeline.py tests/fixtures/native_args.c -O1 --target-abi llp64 --validate --case '[0]' --case '[1]' --case '[42]'
 ```
 
 - `-O0` emits the parser's original TAC.
