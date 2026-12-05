@@ -100,3 +100,10 @@ Added `POST /api/repair/ranked`, the `stage312_validate.py` campaign, `tests/tes
 ## Stage 3.13 — Context-aware program repair, semantic preservation and automated repair explanation
 
 Added `diagnosis/repair_context.py` with conservative lexical block-scope visibility, declaration-order filtering, shadowing resolution, and protection against braces inside comments/strings. Stage 3.12 semantic spelling candidates are now filtered to declarations visible at the use site. The Flask endpoint `POST /api/repair/explain` emits unified diffs, rule rationale, compiler/TAC validation evidence, and an explicit semantic-preservation status of `not_proven`. This avoids claiming behavioural equivalence from syntax acceptance alone. Added `tests/test_repair_context.py`, `stage313_validate.py`, CI execution, and `make context-repair`. Scope modelling is a conservative helper for the supported scalar subset; compiler semantic analysis remains authoritative.
+
+
+## Stage 3.14 — Advanced semantic repair, control-flow-aware fix generation and regression-based behaviour verification
+
+Added `diagnosis/semantic_repair.py`. It uses the compiler's CFG definite-assignment warning (`SEM013`) to locate reads that may be reached without an assignment, then proposes a zero initializer only for a visible, supported scalar declaration in a simple standalone form. Complex declarators are not rewritten. Initializing an indeterminate value changes behaviour, so the candidate is explicitly marked as requiring user review and an expected-behaviour contract.
+
+Added `POST /api/repair/semantic`. It requires caller-supplied regression cases (`args`, `expected_stdout`, `expected_exit_code`) and admits a candidate only if the real compiler, raw TAC, optimized TAC, and native C execution all match every expected case. This verifies the supplied contract for those inputs; it does not prove equivalence to the original source or all possible inputs. Added `tests/test_semantic_repair.py`, `stage314_validate.py`, `make semantic-repair`, and CI campaign execution.
