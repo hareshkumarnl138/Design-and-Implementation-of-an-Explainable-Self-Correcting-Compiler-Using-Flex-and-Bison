@@ -25,6 +25,7 @@ Each step should finish with a successful build, passing tests, and a commit. CI
 | 19 | Call-aware constant preservation | Implemented targeted call invalidation for globals and address-taken locals while retaining non-escaped local scalar constants; pointer alias and full C memory-model analysis remain future work |
 | 20 | Type-aware and overflow-safe TAC optimization | Implemented LP64/LLP64 scalar type profiles, declaration/return/parameter metadata, C integer promotions and usual arithmetic conversions, signed overflow guards, unsigned wrapping, assignment/return conversions, and float32/binary64 rounding; full ISO C and long-double modelling remain future work |
 | 21 | Optimization validation and differential testing | Implemented a fail-closed TAC VM, raw-versus-optimized stdout/return comparison, multiple main argument cases, execution traces on mismatch, and real-fixture factorial/printf regression coverage; full C runtime and native equivalence proof remain future work |
+| 22 | Native execution-based validation | Implemented GCC/Clang compilation of original C, wrapper-based scalar main invocation, and three-way native/raw-TAC/optimized-TAC stdout and exit-status comparison; pointer/array memory operations, arbitrary I/O and full native sandboxing remain future work |
 
 ## Build and test
 
@@ -62,3 +63,8 @@ The grammar accepts a practical subset of C, not the full ISO C language. The pa
 ## Stage 3.5 — Optimization validation and differential testing
 
 The validation path compiles source to raw TAC, optimizes it, and runs both TAC variants in the same deterministic subset VM. It compares observable stdout and the `main()` return value across one or more supplied argument cases. Unsupported TAC is a validation failure, not a pass. The VM currently covers the repository's scalar TAC, local function calls, branches/loops, and basic console output; full C memory, I/O, and external-runtime behavior remain outside its scope.
+
+
+## Stage 3.6 — Native execution-based validation
+
+Native validation builds the original C source with GCC or Clang and executes it for the same numeric scalar `main()` argument cases used by the TAC VM. It compares native stdout and process exit status against both raw and optimized TAC. The report distinguishes raw TAC mismatch from optimizer-only mismatch where possible. It fails closed on unsupported main signatures or TAC instructions and enforces a per-run timeout. Native programs execute with the user's permissions; do not run untrusted source.
