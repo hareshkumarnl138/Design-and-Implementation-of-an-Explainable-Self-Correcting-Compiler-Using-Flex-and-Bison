@@ -59,7 +59,7 @@ jobs:
         run: python stage323_validate.py --report artifacts/stage323/stage323-report.json
       - name: Run Stage 3.24 optimization campaign
         run: python stage324_validate.py --report artifacts/stage324/stage324-report.json
-      - name: Upload Stage 3.9 through 3.24 test artifacts
+      - name: Run Stage 3.25 interprocedural optimization campaign\n        run: python stage325_validate.py --report artifacts/stage325/stage325-report.json\n      - name: Upload Stage 3.9 through 3.25 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -31,6 +31,7 @@ from diagnosis.memory_ssa import build_memory_ssa, analyze_memory_dependence
 from diagnosis.licm_transform import alias_classify, transform_licm
 from diagnosis.interprocedural_memory import analyze_project_memory
 from diagnosis.stage324_optimization import analyze_advanced_tac, verify_cross_block_motion
+from diagnosis.stage325_interprocedural import analyze_interprocedural_optimization, inline_leaf_calls
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -264,6 +265,30 @@ def api_project_advanced_optimization():
     except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"ok": all(v.get("ok", False) for v in results.values()), "files": results, "source_files_modified": False})
+
+
+@app.post("/api/project/interprocedural-optimization")
+def api_project_interprocedural_optimization():
+    files, error = read_project_files()
+    if error: return error
+    from diagnosis.repair import resolve_parser_path
+    parser = resolve_parser_path()
+    tac_by_file = {}
+    try:
+        for path, source in sorted(files.items()):
+            if not path.lower().endswith(".c"): continue
+            run = subprocess.run([str(parser.resolve()), "--tac", "-"], input=source,
+                text=True, capture_output=True, cwd=ROOT, timeout=10.0, check=False)
+            if run.returncode:
+                return jsonify({"ok": False, "path": path,
+                    "diagnostic": run.stderr.strip() or run.stdout.strip()}), 400
+            tac_by_file[path] = run.stdout
+        joined = "\\n".join(tac_by_file.values())
+        report = analyze_interprocedural_optimization(joined)
+        report["verified_inlining"] = inline_leaf_calls(joined)
+    except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({**report, "source_files_modified": False})
 
 @app.post("/api/diagnose")
 def api_diagnose():
