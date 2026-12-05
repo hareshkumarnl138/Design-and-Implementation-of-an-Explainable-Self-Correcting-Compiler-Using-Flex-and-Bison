@@ -29,6 +29,17 @@ class CompilerPipelineTests(unittest.TestCase):
         self.assertNotIn("t9 = t7 && t8", result.stdout)
         self.assertNotIn("ifFalse t9 goto", result.stdout)
 
+    def test_o1_emits_function_type_metadata_and_accepts_llp64_profile(self):
+        result = self.run_pipeline("-O1", "--target-abi", "llp64")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("# return-type int", result.stdout)
+        self.assertIn("# parameter int n", result.stdout)
+
+    def test_o1_rejects_unknown_target_abi(self):
+        result = self.run_pipeline("-O1", "--target-abi", "ilp32")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("invalid choice", result.stderr)
+
     def test_o1_runs_optimizer_and_reports_blocks(self):
         result = self.run_pipeline("-O1", "--blocks", "--report")
         self.assertEqual(result.returncode, 0, result.stderr)
