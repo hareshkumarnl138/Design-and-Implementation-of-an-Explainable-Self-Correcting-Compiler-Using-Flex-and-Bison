@@ -111,7 +111,7 @@ def generate_programs(seed: int, count: int) -> list[GeneratedProgram]:
             "    } else {",
             f"        value = (value + bias * {multiplier}) % {modulus};",
             "    }",
-            '    printf("random[%d]=%d\\\\n", case_id, value);',
+            '    printf("random[%d]=%d\\n", case_id, value);',
             "    return value % 100;",
             "}",
             "",
