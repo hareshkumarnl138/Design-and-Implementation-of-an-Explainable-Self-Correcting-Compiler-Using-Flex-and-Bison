@@ -9,7 +9,7 @@ class Stage325Tests(unittest.TestCase):
   r=analyze_interprocedural_optimization(t);self.assertEqual(len(r["specialization_candidates"]),1)
  def test_leaf_inline_is_verified_or_fails_closed(self):
   t="function inc:\n# parameter int x\nt1 = x + 1\nreturn t1\nend function inc\nfunction main:\nparam 4\nt2 = call inc, 1\nreturn t2\nend function main\n"
-  r=inline_leaf_calls(t);self.assertTrue(r["verified"],r["cases"]);self.assertTrue(r["changed"]);self.assertIn("t2 = 4 + 1",r["candidate_tac"])
+  r=inline_leaf_calls(t);self.assertTrue(r["verified"],r["cases"]);self.assertTrue(r["changed"]);self.assertIn("__inl1_t1 = 4 + 1",r["candidate_tac"]);self.assertIn("t2 = __inl1_t1",r["candidate_tac"])
  def test_unsupported_nested_call_not_inline_candidate(self):
   t="function f:\n# parameter int x\nt1 = call other, 0\nreturn t1\nend function f\n"
   r=analyze_interprocedural_optimization(t);self.assertFalse(any(x["eligible"] for x in r["function_inlining_candidates"]))
