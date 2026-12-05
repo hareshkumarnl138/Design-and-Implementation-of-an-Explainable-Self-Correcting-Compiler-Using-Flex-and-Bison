@@ -35,7 +35,9 @@ jobs:
         run: python stage311_validate.py --regression-dir artifacts/stage311-regressions --failure-dir artifacts/stage311-failures
       - name: Run Stage 3.12 multi-candidate repair ranking campaign
         run: python stage312_validate.py --report artifacts/stage312/stage312-report.json
-      - name: Upload Stage 3.9 through 3.12 test artifacts
+      - name: Run Stage 3.13 context-aware repair campaign
+        run: python stage313_validate.py --report artifacts/stage313/stage313-report.json
+      - name: Upload Stage 3.9 through 3.13 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
