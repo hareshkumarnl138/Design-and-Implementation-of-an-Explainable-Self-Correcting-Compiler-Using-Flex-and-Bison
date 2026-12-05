@@ -33,7 +33,9 @@ jobs:
         run: python intelligent_fuzz.py --seed 31010 --cases 40 --failure-dir artifacts/stage310-failures --regression-dir artifacts/stage310-regressions
       - name: Run Stage 3.11 semantic-aware fault injection and repair validation
         run: python stage311_validate.py --regression-dir artifacts/stage311-regressions --failure-dir artifacts/stage311-failures
-      - name: Upload Stage 3.9, 3.10 and 3.11 test artifacts
+      - name: Run Stage 3.12 multi-candidate repair ranking campaign
+        run: python stage312_validate.py --report artifacts/stage312/stage312-report.json
+      - name: Upload Stage 3.9 through 3.12 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
