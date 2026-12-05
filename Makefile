@@ -1,5 +1,5 @@
 # Top-level entry point.
-.PHONY: all build test clean
+.PHONY: all build test robustness sanitizer-test clean
 
 all: build
 build:
@@ -10,6 +10,14 @@ test:
 	$(MAKE) -C compiler clean
 	$(MAKE) -C compiler SANITIZE=0
 	python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+robustness: build
+	python3 robustness_validate.py --seed 39039 --stress-cases 24 --mutation-cases 24
+
+sanitizer-test:
+	$(MAKE) -C compiler clean
+	$(MAKE) -C compiler SANITIZE=1
+	python3 robustness_validate.py --seed 39039 --stress-cases 12 --mutation-cases 24 --failure-dir artifacts/stage39-sanitizer-failures --report artifacts/stage39-sanitizer-report.json
 
 clean:
 	$(MAKE) -C compiler clean
