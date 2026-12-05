@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "description": "Permanent Stage 3.9 parser regression cases.",
+  "cases": [
+    {
+      "name": "valid_minimal_main",
+      "file": "valid_minimal_main.c",
+      "expected_success": true
+    },
+    {
+      "name": "invalid_missing_semicolon",
+      "file": "invalid_missing_semicolon.c",
+      "expected_success": false
+    },
+    {
+      "name": "invalid_multiple_statement_errors",
+      "file": "invalid_multiple_statement_errors.c",
+      "expected_success": false,
+      "expected_diagnostics": 2
+    }
+  ]
+}
