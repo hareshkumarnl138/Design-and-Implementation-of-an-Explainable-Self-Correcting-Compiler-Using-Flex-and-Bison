@@ -45,6 +45,18 @@ class CompilerPipelineTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Differential validation PASSED (1 case(s))", result.stderr)
 
+    def test_o1_native_validates_real_fixture(self):
+        result = self.run_pipeline(
+            "-O1", "--target-abi", "llp64", "--native-validate", "--report"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Native validation PASSED (1 case(s))", result.stderr)
+
+    def test_native_validate_requires_optimization(self):
+        result = self.run_pipeline("-O0", "--native-validate")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("requires -O1", result.stderr)
+
     def test_validate_requires_optimization(self):
         result = self.run_pipeline("-O0", "--validate")
         self.assertNotEqual(result.returncode, 0)
