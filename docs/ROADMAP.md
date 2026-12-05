@@ -139,7 +139,7 @@ The report is written to \`artifacts/stage316/stage316-report.json\`. Tests are 
 Limitations: the analysis is restricted to explicit scalar identifier references and uniquely resolved direct calls in the compiler's supported C subset. Pointer aliases, escaped addresses, arrays/aggregates, function pointers, indirect calls, concurrency, full \`extern\`/linkage semantics, and complete ISO C memory-model behaviour are not modelled. Global spelling proposals require human review.
 
 
-| 26 | Advanced interprocedural control-flow, global state propagation and side-effect analysis | Added conservative whole-program control-flow summaries, propagated global read/write effects, recursion detection and advisory cross-module optimization opportunities; no automatic transformation is performed |
+| 26 | Advanced interprocedural control-flow, global state propagation and side-effect analysis | Added conservative whole-program control-flow summaries, propagated global read/write effects, recursion detection and advisory cross-module optimization opportunities; no automatic transformation is performed |\n| 27 | Profile-guided optimization, hot-path detection, adaptive inlining and runtime performance validation | Implemented caller-supplied profile counter analysis, hot function/block/call-site classification, profile-gated Stage 3.25 leaf inlining with differential validation, and repeated TAC VM runtime microbenchmarks |
 
 ## Stage 3.18 — Interprocedural program slicing and dead-code analysis
 
@@ -181,3 +181,9 @@ Added interprocedural global effect propagation, bounded address-escape/indirect
 
 Added bounded executable-edge SCCP, memory-epoch GVN, advisory PRE join candidates and differential checking for the existing conservative LICM transform. Added `POST /api/project/advanced-optimization`, unit tests, `make advanced-optimization-324` and a CI campaign. Source files are not rewritten. Limitations include scalar TAC scope, advisory PRE and bounded differential checks rather than a universal proof.
 \n\n## Stage 3.25 — interprocedural optimization, context-sensitive constants and verified function inlining\n\nImplemented bounded direct-call effect propagation, constant-argument specialization candidate discovery and conservative straight-line leaf inlining with TAC VM differential validation. Added project API, tests and CI campaign. Source files remain unchanged.\n
+
+## Stage 3.26 — Profile-guided optimization, hot-path detection, adaptive inlining and runtime performance validation
+
+Added `diagnosis/stage326_pgo.py` to validate caller-supplied function, basic-block and call-site counters, classify hot paths, and gate Stage 3.25's supported leaf inliner using execution-frequency thresholds. The pass only returns an inlined TAC candidate when every eligible call site in the analyzed TAC is hot and raw/candidate execution passes the existing differential TAC VM check. Repeated median runtime measurements are included for baseline and candidate TAC. Added `POST /api/project/profile-guided-optimization`, `stage326_validate.py`, unit tests, CI campaign and `make profile-guided-optimization-326`. Submitted source files are never modified.
+
+Scope: profile counters are supplied by the caller; no native executable instrumentation or production profile collector is implemented. The benchmark measures Python TAC VM execution rather than native machine code. Function inlining is restricted to the pure straight-line scalar leaf subset from Stage 3.25. Differential testing is bounded and does not establish universal semantic equivalence.

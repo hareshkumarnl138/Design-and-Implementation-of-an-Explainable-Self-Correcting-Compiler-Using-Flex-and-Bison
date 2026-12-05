@@ -32,6 +32,7 @@ from diagnosis.licm_transform import alias_classify, transform_licm
 from diagnosis.interprocedural_memory import analyze_project_memory
 from diagnosis.stage324_optimization import analyze_advanced_tac, verify_cross_block_motion
 from diagnosis.stage325_interprocedural import analyze_interprocedural_optimization, inline_leaf_calls
+from diagnosis.stage326_pgo import analyze_profile_guided_optimization
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -289,6 +290,37 @@ def api_project_interprocedural_optimization():
     except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({**report, "source_files_modified": False})
+
+@app.post("/api/project/profile-guided-optimization")
+def api_project_profile_guided_optimization():
+    files, error = read_project_files()
+    if error: return error
+    payload = request.get_json(silent=True) or {}
+    profile = payload.get("profile")
+    thresholds = payload.get("thresholds")
+    if not isinstance(profile, dict):
+        return jsonify({"error": "A 'profile' object is required (stage326-v1)."}), 400
+    if thresholds is not None and not isinstance(thresholds, dict):
+        return jsonify({"error": "'thresholds' must be a JSON object."}), 400
+    from diagnosis.repair import resolve_parser_path
+    parser = resolve_parser_path()
+    tac_by_file = {}
+    try:
+        for path, source in sorted(files.items()):
+            if not path.lower().endswith(".c"): continue
+            run = subprocess.run([str(parser.resolve()), "--tac", "-"], input=source,
+                text=True, capture_output=True, cwd=ROOT, timeout=10.0, check=False)
+            if run.returncode:
+                return jsonify({"ok": False, "path": path,
+                    "diagnostic": run.stderr.strip() or run.stdout.strip()}), 400
+            tac_by_file[path] = run.stdout
+        if not tac_by_file:
+            return jsonify({"error": "At least one .c source file is required."}), 400
+        joined = "\\n".join(tac_by_file.values())
+        result = analyze_profile_guided_optimization(joined, profile, thresholds=thresholds)
+    except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({**result, "source_files_modified": False})
 
 @app.post("/api/diagnose")
 def api_diagnose():

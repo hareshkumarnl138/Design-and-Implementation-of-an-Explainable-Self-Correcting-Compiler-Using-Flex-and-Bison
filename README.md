@@ -19,7 +19,7 @@ A compiler project for a defined subset of C. It combines a Flex lexer, Bison pa
 - Conservative repair candidate generation
 - Compiler-backed validation of repair candidates using the Flex/Bison parser and semantic pass
 - Flask JSON API and browser UI
-- Automated lexer, parser, diagnosis, repair-validation, and API tests
+- Profile-guided hot-path analysis, adaptive leaf inlining, and TAC VM runtime microbenchmarking (Stage 3.26)\n- Automated lexer, parser, diagnosis, repair-validation, and API tests
 
 The parser is not a complete ISO C parser. TAC is an educational intermediate representation, not machine code. Some C constructs and control-flow details (including full pointer/array semantics) are not yet supported. Diagnosis rules remain heuristics and can miss errors or report false positives. A repair is applied by the API only when the compiler executable is available and accepts the candidate; all changes should still be reviewed.
 
@@ -548,3 +548,22 @@ Added `diagnosis/stage324_optimization.py`: a bounded executable-edge SCCP solve
 
 Run `make advanced-optimization-324`. SCCP covers a bounded scalar TAC subset; GVN invalidates on calls and indirect-memory syntax. PRE remains advisory pending edge splitting and dominance proofs. Motion validation reuses the conservative LICM pass and only checks bounded TAC VM cases—not all C executions. Full ISO C, complete pointer/heap aliasing, volatile/atomic and concurrency are not modelled.
 \n\n## Stage 3.25 — interprocedural optimization, specialization and verified leaf inlining\n\nAdded bounded direct-call/global-effect fixed-point summaries, constant-argument function specialization candidates, and a restricted straight-line leaf inliner. Inlining candidates are returned only when the repository TAC VM differentially validates original versus candidate TAC. API: `POST /api/project/interprocedural-optimization`; run `make interprocedural-optimization-325`. The API never edits submitted source.\n\nScope: only straight-line scalar leaf functions are inlined; unsupported calls, memory operations and control flow fail closed. Differential validation is bounded by the TAC VM and is not a formal proof for all C programs.\n
+
+## Stage 3.26 — Profile-guided optimization and runtime validation
+
+The profile-guided analysis endpoint is `POST /api/project/profile-guided-optimization`. Supply the usual `files` object plus a `profile` object with `function_counts`, `block_counts`, and `call_counts`. Call-site keys use `caller->callee`; block keys use the basic-block names emitted by the TAC CFG builder. Counters must be non-negative integers and function/block names must exist in the submitted TAC.
+
+The analyzer identifies hot functions and blocks, evaluates eligible Stage 3.25 leaf-inlining sites against profile thresholds, and only returns an inlined TAC candidate when every eligible site in the joined input is hot and the bounded TAC VM differential comparison passes. It also reports median baseline/candidate execution time from repeated TAC VM runs. No source files are modified.
+
+Example profile:
+
+```json
+{
+  "schema": "stage326-v1",
+  "function_counts": {"main": 1200, "increment": 900},
+  "block_counts": {},
+  "call_counts": {"main->increment": 850}
+}
+```
+
+The default hot thresholds are 100 executions for functions, blocks, and call sites. Benchmark defaults are 25 executions per sample and 5 samples; the API accepts optional integer overrides from 1 to 10000. Measurements are Python TAC VM microbenchmarks, not native machine-code timings. Profiles are caller-supplied; production native instrumentation is not yet implemented. Inlining remains limited to the supported pure straight-line scalar leaf subset and bounded differential checks, not a formal proof for all C programs.

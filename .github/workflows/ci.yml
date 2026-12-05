@@ -61,6 +61,8 @@ jobs:
         run: python stage324_validate.py --report artifacts/stage324/stage324-report.json
       - name: Run Stage 3.25 interprocedural optimization campaign
         run: python stage325_validate.py --report artifacts/stage325/stage325-report.json
+      - name: Run Stage 3.26 profile-guided optimization campaign
+        run: python stage326_validate.py --report artifacts/stage326/stage326-report.json
       - name: Upload Stage 3.9 through 3.25 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
