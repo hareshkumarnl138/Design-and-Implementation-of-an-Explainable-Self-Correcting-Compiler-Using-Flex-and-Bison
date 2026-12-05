@@ -272,6 +272,15 @@ def analyze_project(files: dict[str, str], *, timeout: float = 10.0) -> dict:
         "dependency_edges": dependency_edges,
         "include_edges": include_edges,
         "include_cycles": _cycles(include_edges),
+        "function_dependency_cycles": _cycles([
+            {"from": edge["from"], "to": edge["to"]}
+            for edge in dependency_edges
+        ]),
+        "callers_by_function": {
+            name: sorted({call["caller_path"] + ":" + call["caller"]
+                          for call in calls if call["name"] == name})
+            for name in sorted(definitions)
+        },
         "issues": result_issues,
         "limitations": [
             "The compiler grammar currently supports function definitions, not full C prototypes.",
