@@ -90,7 +90,7 @@ def inline_leaf_calls(tac,*,target_abi="lp64"):
         cm=CALL.match(s)
         if cm:
             target,callee,count=cm.groups();count=int(count);args=pending[-count:] if count else []
-            if callee in funcs and len(args)==count and _inlineable(funcs[callee],_summary(callee,funcs[callee])):
+            if callee in funcs and len(args)==count and all(re.fullmatch(r"[A-Za-z_]\\w*|[-+]?\\d+(?:\\.\\d+)?", a.strip()) for a in args) and _inlineable(funcs[callee],_summary(callee,funcs[callee])):
                 params=[PARAMETER.match(x).group(1) for x in funcs[callee] if PARAMETER.match(x)]
                 if len(params)==count:
                     mapping=dict(zip(params,args));tempmap={}
@@ -99,7 +99,7 @@ def inline_leaf_calls(tac,*,target_abi="lp64"):
                         m=ASSIGN.match(item)
                         if not m:break
                         lhs,rhs=m.groups();counter+=1;new="__inl"+str(counter)+"_"+lhs;tempmap[lhs]=new
-                        for old,newname in {**mapping,**tempmap}.items():rhs=re.sub(r"\b"+re.escape(old)+r"\b", "("+newname+")" if old in mapping else newname,rhs)
+                        for old,newname in {**mapping,**tempmap}.items():rhs=re.sub(r"\b"+re.escape(old)+r"\b", newname,rhs)
                         output.append("    "+new+" = "+rhs)
                     ret=body[-1][len("return "):]
                     for old,newname in {**mapping,**tempmap}.items():ret=re.sub(r"\b"+re.escape(old)+r"\b","("+newname+")" if old in mapping else newname,ret)
