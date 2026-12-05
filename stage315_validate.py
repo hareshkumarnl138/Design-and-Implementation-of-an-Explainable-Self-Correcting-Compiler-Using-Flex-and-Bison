@@ -18,10 +18,7 @@ PROJECT = {
         '#include "math.h"\n'
         "int add(int left, int right) { return left + right; }\n"
     ),
-    "src/math.h": (
-        '#include "math.h"\n'
-        "int add(int left, int right);\n"
-    ),
+    "src/math.h": "int add(int left, int right);\n",
 }
 
 
