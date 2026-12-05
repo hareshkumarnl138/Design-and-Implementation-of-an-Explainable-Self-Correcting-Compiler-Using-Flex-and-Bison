@@ -149,3 +149,12 @@ Added `diagnosis/program_slicing.py` with statement-level definition/use extract
 ## Stage 3.19 — Path-sensitive data-flow, SSA and proof-guided dead-code elimination
 
 Added `diagnosis/ssa_analysis.py` to construct SSA form over the existing TAC control-flow graph, compute dominators and dominance frontiers, place phi nodes at merge points, and preserve predecessor-specific incoming versions. A conservative TAC DCE pass removes only unused temporary assignments with pure scalar RHS expressions; calls, indexing, address expressions and other side-effecting/unknown forms are retained. The validation campaign compares raw TAC with the SSA-guided candidate using the existing TAC VM. `POST /api/project/ssa` exposes project-file analysis. This is not a proof over all ISO C semantics: memory SSA, aliasing and relational path constraints are outside the model.
+
+
+## Stage 3.20 — Interprocedural SSA, memory dependence and loop-invariant code motion
+
+Added `diagnosis/advanced_optimization.py` to combine per-translation-unit CFG/SSA reports with the existing project call graph and transitive global read/write summaries. It emits interprocedural read-after-write dependency edges, detects natural loops from CFG backedges, and identifies narrowly eligible pure scalar loop-invariant expressions. Each LICM candidate carries explicit safety obligations; loops containing calls or memory operations are conservatively rejected.
+
+Added `POST /api/project/optimization`, `stage320_validate.py`, `tests/test_advanced_optimization.py`, and `make advanced-optimization`. The CI campaign checks loop detection, candidate eligibility, call rejection, and the no-automatic-code-motion safety invariant.
+
+This stage does not move instructions or claim a machine-checked proof of full C equivalence. SSA remains per translation unit; interprocedural relationships are represented by call/global-effect summaries. Pointer/heap/aggregate aliasing, complete memory SSA, external effects, volatile/atomic state, and full C undefined-behaviour reasoning remain unsupported. The verification certificates are bounded structural proof obligations, supplemented by regression testing, not a theorem covering all inputs.

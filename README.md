@@ -501,3 +501,19 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 The proof scope is limited to supported scalar TAC instructions. This is not a formal proof of full C observational equivalence; memory SSA, pointer aliases, volatile/atomic state, external effects and relational path-condition solving remain out of scope. Source files are never automatically modified.
+
+
+## Stage 3.20 — Interprocedural SSA, memory dependence and LICM analysis
+
+Stage 3.20 combines per-file CFG/SSA construction with project-wide call and global-memory-effect summaries. It reports interprocedural read-after-write dependencies, discovers natural loops from CFG backedges, and surfaces conservative pure-scalar LICM candidates with auditable proof obligations. Candidates are rejected when their loop contains calls or memory operations.
+
+Run:
+
+```bash
+make
+make advanced-optimization
+python stage320_validate.py --report artifacts/stage320/stage320-report.json
+python -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+The `POST /api/project/optimization` endpoint accepts the same project-file JSON payload used by other project endpoints. No source or TAC is modified. The proof scope is structural and bounded: no code motion is performed, and the system does not claim complete C memory SSA, pointer alias analysis, or formal observational equivalence for arbitrary programs.

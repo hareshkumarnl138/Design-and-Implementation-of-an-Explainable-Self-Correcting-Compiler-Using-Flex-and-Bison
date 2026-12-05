@@ -26,6 +26,7 @@ from diagnosis.interprocedural_analysis import (
 from diagnosis.whole_program_semantics import analyze_whole_program_semantics
 from diagnosis.program_slicing import analyze_program_slices
 from diagnosis.ssa_analysis import analyze_source_ssa
+from diagnosis.advanced_optimization import analyze_advanced_project
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -152,6 +153,19 @@ def api_project_ssa():
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"ok": True, "files": results, "automatic_source_changes_applied": False})
+
+
+
+@app.post("/api/project/optimization")
+def api_project_optimization():
+    files, error = read_project_files()
+    if error:
+        return error
+    try:
+        result = analyze_advanced_project(files)
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
 
 
 @app.post("/api/diagnose")
