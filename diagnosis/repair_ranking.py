@@ -79,7 +79,25 @@ def generate_repair_candidates(source: str, limit: int = MAX_CANDIDATES
             candidates.append(candidate)
 
     # Existing rule engine supplies aggregate and individual syntax edits.
+    # Its legacy FIX003 spelling heuristic is global; reject that proposal when
+    # the suggested declaration is not visible at the compiler diagnostic site.
     aggregate, repairs = repair_source(source)
+    for repair in repairs:
+        if repair.rule != "FIX003":
+            continue
+        initial_check = validate_source(source)
+        semantic_findings = compiler_findings(source, initial_check.get("stderr", ""))
+        matching = next((
+            item for item in semantic_findings
+            if item.code == "SEM002" and item.line == repair.line
+        ), None)
+        visible_names = (
+            context_candidate_names(source, matching.line, matching.column, repair.before)
+            if matching else []
+        )
+        if repair.after not in visible_names:
+            aggregate, repairs = source, []
+            break
     if repairs and aggregate != source:
         rules = "+".join(dict.fromkeys(item.rule for item in repairs))
         add(_make_candidate(
