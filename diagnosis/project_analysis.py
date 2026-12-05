@@ -9,7 +9,6 @@ parsed as translation units.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-import difflib
 import json
 import re
 import subprocess
@@ -289,11 +288,6 @@ def analyze_project(files: dict[str, str], *, timeout: float = 10.0) -> dict:
             "Function argument-count checks are exact; complete C type, linkage, macro and ABI analysis is not implemented.",
         ],
     }
-
-
-def _distance(left: str, right: str) -> int:
-    return sum(1 for _ in difflib.SequenceMatcher(a=left, b=right).get_opcodes()
-               if _[0] != "equal") if False else _levenshtein(left, right)
 
 
 def _levenshtein(left: str, right: str) -> int:
