@@ -107,3 +107,12 @@ Added `diagnosis/repair_context.py` with conservative lexical block-scope visibi
 Added `diagnosis/semantic_repair.py`. It uses the compiler's CFG definite-assignment warning (`SEM013`) to locate reads that may be reached without an assignment, then proposes a zero initializer only for a visible, supported scalar declaration in a simple standalone form. Complex declarators are not rewritten. Initializing an indeterminate value changes behaviour, so the candidate is explicitly marked as requiring user review and an expected-behaviour contract.
 
 Added `POST /api/repair/semantic`. It requires caller-supplied regression cases (`args`, `expected_stdout`, `expected_exit_code`) and admits a candidate only if the real compiler, raw TAC, optimized TAC, and native C execution all match every expected case. This verifies the supplied contract for those inputs; it does not prove equivalence to the original source or all possible inputs. Added `tests/test_semantic_repair.py`, `stage314_validate.py`, `make semantic-repair`, and CI campaign execution.
+
+
+## Stage 3.15 — Intelligent multi-file project analysis and project-wide semantic repair
+
+Added `diagnosis/project_analysis.py` to parse submitted `.c` translation units independently and construct a project symbol index for function definitions. The analyzer resolves cross-file calls, builds caller/dependency edges and function dependency cycles, reports duplicate definitions and exact argument-count mismatches, indexes quoted `.h` include edges, and detects include cycles.
+
+Added `POST /api/project/analyze` and `POST /api/project/repair`. The repair layer proposes only unique, same-arity function-name suggestions, applies each suggestion to an in-memory project copy, and re-analyzes every translation unit before marking it eligible. It never modifies submitted project files automatically. Similarity is not proof of programmer intent, so every proposal remains subject to human review.
+
+Scope limitation: the existing Flex/Bison grammar handles function definitions but not full C prototypes/declarations. Headers are currently dependency-indexed rather than parsed, and complete C linkage, macro, type/ABI and external-library resolution are not claimed. Added `tests/test_project_analysis.py`, `stage315_validate.py`, `make project-analysis`, and CI execution.
