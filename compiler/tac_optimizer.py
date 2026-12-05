@@ -196,7 +196,10 @@ def build_basic_blocks(lines: list[str]) -> list[BasicBlock]:
 
 def _value(token: str, constants: dict[str, TypedConstant]) -> str:
     constant = constants.get(token)
-    return format_constant(constant) if constant is not None else token
+    if constant is None:
+        return token
+    rendered = format_constant(constant)
+    return rendered if rendered is not None else token
 
 
 def _parse_number(token: str) -> int | float | None:
@@ -491,8 +494,9 @@ def _global_constant_propagation(blocks: list[BasicBlock],
                     evaluated = evaluate_expression(
                         rhs, constants, type_env, block.function_name, target_name=target
                     )
+                constant_text = format_constant(evaluated) if evaluated is not None else None
                 rendered_rhs = (
-                    format_constant(evaluated) if evaluated is not None
+                    constant_text if constant_text is not None
                     else _replace_constants(rhs, constants)
                 )
                 rewritten.append(f"{target} = {rendered_rhs}")
@@ -515,7 +519,9 @@ def _global_constant_propagation(blocks: list[BasicBlock],
                         target_ctype=return_type,
                     )
                     if evaluated_return is not None:
-                        rewritten_line = f"return {format_constant(evaluated_return)}"
+                        return_text = format_constant(evaluated_return)
+                        if return_text is not None:
+                            rewritten_line = f"return {return_text}"
                 rewritten.append(rewritten_line)
                 if line.startswith("call "):
                     _invalidate_call_constants(
