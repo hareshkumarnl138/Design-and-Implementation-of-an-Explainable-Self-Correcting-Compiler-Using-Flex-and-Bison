@@ -28,6 +28,7 @@ from diagnosis.program_slicing import analyze_program_slices
 from diagnosis.ssa_analysis import analyze_source_ssa
 from diagnosis.advanced_optimization import analyze_advanced_project
 from diagnosis.memory_ssa import build_memory_ssa, analyze_memory_dependence
+from diagnosis.licm_transform import alias_classify, transform_licm
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -190,6 +191,31 @@ def api_project_memory_ssa():
         return jsonify({"error": str(exc)}), 400
     return jsonify({"ok": all(v.get("ok", False) for v in results.values()),
                     "files": results, "automatic_source_changes_applied": False})
+
+
+@app.post("/api/project/licm")
+def api_project_licm():
+    files, error = read_project_files()
+    if error: return error
+    from diagnosis.repair import resolve_parser_path
+    parser = resolve_parser_path()
+    results = {}
+    try:
+        for path, source in sorted(files.items()):
+            if not path.lower().endswith(".c"): continue
+            run = subprocess.run([str(parser.resolve()), "--tac", "-"], input=source,
+                text=True, capture_output=True, cwd=ROOT, timeout=10.0, check=False)
+            if run.returncode:
+                results[path] = {"ok": False, "diagnostic": run.stderr.strip() or run.stdout.strip()}
+                continue
+            transformed = transform_licm(run.stdout)
+            results[path] = {"ok": True, **transformed}
+    except (OSError, subprocess.TimeoutExpired, ValueError) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"ok": all(v.get("ok", False) for v in results.values()),
+                    "files": results, "source_files_modified": False,
+                    "verification_note": "TAC transformation is returned for review; use differential validation before execution."})
+
 
 @app.post("/api/diagnose")
 def api_diagnose():

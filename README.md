@@ -526,3 +526,10 @@ Added `diagnosis/memory_ssa.py` to create per-function version chains for explic
 The new `POST /api/project/memory-ssa` endpoint accepts the standard project `files` payload and returns per-translation-unit Memory SSA reports. Run `make memory-ssa` or `python stage321_validate.py`; the deterministic report is written to `artifacts/stage321/stage321-report.json`.
 
 This is a bounded scalar-global memory model, not full ISO C Memory SSA: pointer aliasing, heap objects, aggregates, concurrency, volatile/atomic operations, and external side effects require further modelling. Unknown calls and indirect-memory syntax are treated as clobbers rather than assumed safe.
+
+
+## Stage 3.22 — Alias analysis, preheader construction and executable LICM
+
+Added `diagnosis/licm_transform.py` with a bounded alias classifier and a conservative TAC transformation. It identifies natural loops from CFG backedges, rejects loops containing calls or indirect-memory syntax, and hoists only pure scalar temporary assignments whose dependencies are not written in the loop. A dedicated preheader is inserted before the loop header and outside branches are redirected through it. The Flask endpoint `POST /api/project/licm` returns transformed TAC without modifying submitted source files.
+
+The deterministic campaign and unit tests compare raw and transformed TAC using the existing differential VM. This is bounded optimization evidence, not a proof of equivalence for all C programs. The alias classifier is not a complete points-to analysis; pointer arithmetic, heap/aggregate objects, volatile/atomic operations, concurrency and external side effects are not fully modelled. Only one eligible loop per function is transformed per pass; unsupported shapes remain unchanged.

@@ -165,3 +165,8 @@ This stage does not move instructions or claim a machine-checked proof of full C
 Introduced conservative per-function Memory SSA version chains for explicitly declared file-scope scalar objects, memory def-use edges, and unknown-memory clobbers for calls or indirect-memory syntax. Added `POST /api/project/memory-ssa`, `stage321_validate.py`, `tests/test_memory_ssa.py`, and `make memory-ssa`. The campaign verifies object indexing, version advancement, read-after-write dependence, unknown-call clobbering, and the explicit conservative-model boundary. No optimization or source mutation is performed.
 
 Limitations: this does not implement full pointer/heap/aggregate alias analysis or complete ISO C memory semantics. Unknown effects are conservatively represented as clobbers; concurrent, volatile/atomic and external runtime effects remain outside the model.
+
+
+## Stage 3.22 — Alias-aware LICM and preheader construction
+
+Added a conservative alias classifier and an executable TAC LICM pass. The pass detects natural loops, rejects call/memory-effect loops, hoists pure scalar temporary expressions only when their dependencies are loop-invariant, creates a dedicated preheader, and redirects external branches. Added `POST /api/project/licm`, `stage322_validate.py`, unit tests, a Make target and CI campaign. Raw and transformed TAC are compared in the deterministic TAC VM. The alias model is bounded and is not a complete points-to analysis; unsupported loop shapes are left unchanged.

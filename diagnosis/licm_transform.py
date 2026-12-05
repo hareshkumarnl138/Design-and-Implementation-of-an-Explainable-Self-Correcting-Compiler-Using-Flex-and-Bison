@@ -10,11 +10,11 @@ import re
 from collections import defaultdict
 from compiler.tac_optimizer import build_basic_blocks, ASSIGN, IDENT, LABEL, GOTO, COND_BRANCH
 
-CALL = re.compile(r"\\bcall\\s+([A-Za-z_]\\w*)")
-MEMORY = re.compile(r"\\[[^\\]]*\\]|&\\s*[A-Za-z_]\\w*|\\*\\s*[A-Za-z_]\\w*")
-PURE = re.compile(r"^[\\w\\s.+*/%|^<>!=()-]+$")
-TEMP = re.compile(r"^t\\d+$")
-TARGET = re.compile(r"\\bgoto\\s+(L[\\w]*)")
+CALL = re.compile(r"\bcall\s+([A-Za-z_]\w*)")
+MEMORY = re.compile(r"\[[^\]]*\]|&\s*[A-Za-z_]\w*|\*\s*[A-Za-z_]\w*")
+PURE = re.compile(r"^[\w\s.+*/%|^<>!=()-]+$")
+TEMP = re.compile(r"^t\d+$")
+TARGET = re.compile(r"\bgoto\s+(L[\w]*)")
 
 def alias_classify(tac: str) -> dict:
     """Classify the bounded TAC memory model; unknown operations may alias anything."""
@@ -94,7 +94,7 @@ def transform_licm(tac: str) -> dict:
                 if not m: continue
                 target,rhs=m.groups()
                 deps=set(IDENT.findall(rhs))
-                pure=bool(PURE.fullmatch(rhs)) and not any(x in rhs for x in ("call ","[","]","&","\\\"","'"))
+                pure=bool(PURE.fullmatch(rhs)) and not any(x in rhs for x in ("call ","[","]","&","\\"","'"))
                 invariant=not (deps & writes) and target not in writes - {target}
                 # Temporary result is required so a source-visible variable's
                 # lifetime/observable store is never moved across loop entry.
@@ -137,7 +137,7 @@ def transform_licm(tac: str) -> dict:
                 transformations.append({"function":fn,"header":head,"preheader":pre,
                     "moved_count":len(candidates)})
         report.append(loop_report)
-    transformed="\\n".join(lines)+("\\n" if tac.endswith("\\n") else "")
+    transformed="\n".join(lines)+("\n" if tac.endswith("\n") else "")
     return {"tac":transformed,"alias_analysis":alias,"loops":report,
         "transformations":transformations,"transformation_count":len(transformations),
         "transformed":transformed!=tac,

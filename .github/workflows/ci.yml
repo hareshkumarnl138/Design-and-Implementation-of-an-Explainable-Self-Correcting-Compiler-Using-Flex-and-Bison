@@ -53,7 +53,9 @@ jobs:
         run: python stage320_validate.py --report artifacts/stage320/stage320-report.json
       - name: Run Stage 3.21 Memory SSA and alias-aware dependence campaign
         run: python stage321_validate.py --report artifacts/stage321/stage321-report.json
-      - name: Upload Stage 3.9 through 3.21 test artifacts
+      - name: Run Stage 3.22 alias-aware LICM and differential validation
+        run: python stage322_validate.py --report artifacts/stage322/stage322-report.json
+      - name: Upload Stage 3.9 through 3.22 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
