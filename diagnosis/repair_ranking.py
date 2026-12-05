@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from .repair import repair_source, resolve_parser_path, validate_source
+from .repair_context import context_candidate_names, visible_declarations
 from .semantic_hints import compiler_findings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,7 +127,10 @@ def generate_repair_candidates(source: str, limit: int = MAX_CANDIDATES
             if not token or not unknown_match or token.group(0) != unknown_match.group(1):
                 continue
             old_name = token.group(0)
-            for replacement in finding.candidates:
+            scoped_candidates = context_candidate_names(
+                source, finding.line, finding.column, old_name
+            )
+            for replacement in scoped_candidates:
                 if len(candidates) >= limit:
                     break
                 changed_line = (
@@ -136,10 +140,15 @@ def generate_repair_candidates(source: str, limit: int = MAX_CANDIDATES
                 changed_lines[finding.line - 1] = changed_line
                 add(_make_candidate(
                     source, "".join(changed_lines), "FIX003",
-                    f"Replace undeclared identifier '{old_name}' with compiler-suggested '{replacement}'.",
+                    f"Replace undeclared identifier '{old_name}' with visible in-scope declaration '{replacement}'.",
                     1.0, 0.84,
                 ))
     return candidates
+
+
+def repair_context_summary(source: str, line: int, column: int) -> list[dict]:
+    """Expose declarations visible at a diagnostic location for explanations."""
+    return [item.to_dict() for item in visible_declarations(source, line, column)]
 
 
 def _tac_check(source: str, timeout: float = 5.0) -> dict:
