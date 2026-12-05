@@ -31,7 +31,7 @@ def resolve_compiler_path(compiler: Path) -> Path:
     return compiler
 
 
-def compile_to_tac(source: str, compiler: Path) -> str:
+def compile_to_tac(source: str, compiler: Path, timeout: float = 15.0) -> str:
     """Run the Flex/Bison compiler and return TAC, raising on compiler errors."""
     compiler = resolve_compiler_path(compiler)
     if not compiler.is_file():
@@ -44,7 +44,7 @@ def compile_to_tac(source: str, compiler: Path) -> str:
         text=True,
         capture_output=True,
         check=False,
-        timeout=15,
+        timeout=timeout,
     )
     if result.returncode != 0:
         detail = result.stderr.strip() or result.stdout.strip() or "Compilation failed."
