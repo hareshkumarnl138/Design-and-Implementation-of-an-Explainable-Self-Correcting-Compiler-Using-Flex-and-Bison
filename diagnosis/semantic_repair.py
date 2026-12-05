@@ -152,7 +152,7 @@ def verify_regression_contract(
     with tempfile.TemporaryDirectory(prefix="stage314-regression-") as directory:
         source_path = Path(directory) / "candidate.c"
         source_path.write_text(source, encoding="utf-8")
-        raw_tac = _compile_tac(str(source_path))
+        raw_tac = _compile_tac(source)
         optimized_tac, _blocks = optimize_tac(raw_tac, target_abi=target_abi)
         native = compare_native(
             source_path, raw_tac, optimized_tac,
