@@ -79,3 +79,12 @@ A seeded generator produces bounded C-subset programs with initialized scalar va
 ## Stage 3.9 — Advanced compiler stress testing, mutation testing and automated regression corpus
 
 Added a deterministic robustness harness with four stress-input families (nested expressions, declaration volume, long identifiers, and multiple function definitions), syntax/lexical mutation operators, an explicit multi-error parser-recovery case, and a versioned permanent regression corpus. Each run checks expected parser acceptance/rejection, diagnostic recovery counts, process timeouts, and sanitizer reports. Failed inputs and JSON replay metadata are saved under an artifacts directory. The top-level `make robustness` target runs the normal campaign; `make sanitizer-test` rebuilds the C compiler with AddressSanitizer and UndefinedBehaviorSanitizer before running a reduced stress/mutation campaign. CI executes both normal and sanitizer-backed robustness jobs. Sanitizer coverage checks the compiler process itself; it is not a general sandbox for arbitrary native C programs.
+
+
+## Stage 3.10 — Intelligent compiler fuzzing and automated bug localization
+
+Implemented a seeded grammar-based generator for the supported C subset, AST node-kind structural feedback, AST/TAC checks, bounded delta-debugging for reproducible failures, failure-phase classification, and regression-ready minimized artifacts. The AST feedback is structural coverage, not instrumented machine-code edge coverage. Run with `make fuzz`.
+
+## Stage 3.11 — Semantic-aware fault injection and automated repair validation
+
+Implemented deterministic syntax and semantic fault fixtures, compiler-diagnostic classification, integration with the existing conservative repair engine, compiler-backed acceptance checks, and TAC-output equivalence checks against the valid seed program. Two clear local edits (missing semicolon and unique identifier typo) are expected to be repaired and validated; duplicate declarations and `break` outside a loop remain suggestion/manual-review cases because automatic edits would require guessing programmer intent. Mutated fixtures, accepted repairs, and JSON reports are retained under `artifacts/stage311-regressions/`; unexpected failures are written under `artifacts/stage311-failures/`. Run with `make fault-injection`.
