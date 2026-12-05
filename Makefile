@@ -1,5 +1,5 @@
 # Top-level entry point.
-.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair semantic-repair project-analysis interprocedural-analysis clean
+.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair semantic-repair project-analysis interprocedural-analysis whole-program-semantics clean
 
 all: build
 build:
@@ -34,6 +34,9 @@ project-analysis: build
 
 interprocedural-analysis: build
 	python3 stage316_validate.py
+
+whole-program-semantics: build
+	python3 stage317_validate.py
 
 sanitizer-test:
 	$(MAKE) -C compiler clean
