@@ -94,7 +94,7 @@ def transform_licm(tac: str) -> dict:
                 if not m: continue
                 target,rhs=m.groups()
                 deps=set(IDENT.findall(rhs))
-                pure=bool(PURE.fullmatch(rhs)) and not any(x in rhs for x in ("call ","[","]","&","\\"","'"))
+                pure=bool(PURE.fullmatch(rhs)) and not any(x in rhs for x in ("call ", "[", "]", "&", "'", chr(34)))
                 invariant=not (deps & writes) and target not in writes - {target}
                 # Temporary result is required so a source-visible variable's
                 # lifetime/observable store is never moved across loop entry.
