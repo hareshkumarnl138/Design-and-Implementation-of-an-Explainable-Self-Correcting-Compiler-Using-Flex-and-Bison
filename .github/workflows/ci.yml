@@ -29,7 +29,9 @@ jobs:
         run: python randomized_validate.py --seed 8128 --cases 12 --advanced --failure-dir artifacts/randomized-failures --target-abi lp64 --native-compiler gcc
       - name: Run Stage 3.9 stress, mutation and regression campaign
         run: python robustness_validate.py --seed 39039 --stress-cases 24 --mutation-cases 24 --failure-dir artifacts/stage39-failures --report artifacts/stage39-report.json
-      - name: Upload Stage 3.9 test artifacts
+      - name: Run Stage 3.10 grammar-based intelligent fuzz campaign
+        run: python intelligent_fuzz.py --seed 31010 --cases 40 --failure-dir artifacts/stage310-failures --regression-dir artifacts/stage310-regressions
+      - name: Upload Stage 3.9 and 3.10 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
