@@ -319,3 +319,20 @@ make sanitizer-test
 ```
 
 The harness checks deeply nested expressions, high declaration counts, long identifiers, multiple function definitions, syntax/lexical mutations, and recovery after multiple statement errors. Permanent regression inputs and their expected outcomes are listed in `tests/regression_corpus/manifest.json`. A failed run stores the exact generated C input and JSON metadata (including seed and replay command) in `artifacts/stage39-failures/`. The sanitizer target instruments the compiler executable, not generated C programs; parser and lexer inputs are provided to that instrumented process. This is compiler memory-safety testing, not a security sandbox.
+
+
+## Stage 3.10 — Intelligent grammar-based compiler fuzzing and bug localization
+
+The Stage 3.10 harness adds a seeded grammar-based generator for the supported C subset. It produces bounded functions containing initialized scalar declarations, arithmetic/logical expressions, assignments, conditionals, and `for`/`while`/`do-while` constructs. Each generated program is checked in both AST-JSON and TAC modes with a per-process timeout.
+
+The fuzzer uses AST node-kind structural feedback to retain inputs that add new syntax-tree features to its corpus. This is structural AST feedback, not machine-code edge or basic-block coverage. A failing input is classified by the stage and failure signature (timeout, process signal, parser/semantic rejection, AST JSON failure, or TAC-generation failure). The harness applies bounded delta-debugging to minimize the input while preserving the same failure signature, then writes the minimized C source and replay metadata as regression-ready fixtures under `artifacts/stage310-regressions/`.
+
+Run the reproducible campaign:
+
+```bash
+make fuzz
+# Or customize the seed and number of generated programs:
+python3 intelligent_fuzz.py --seed 31010 --cases 80
+```
+
+The runner saves its summary and failures under `artifacts/stage310-failures/`. Regression-ready minimized sources and metadata are written separately under `artifacts/stage310-regressions/` when a failure is found. Generated programs target the implemented C subset; this is not unrestricted ISO C fuzzing or a sandbox for untrusted programs.
