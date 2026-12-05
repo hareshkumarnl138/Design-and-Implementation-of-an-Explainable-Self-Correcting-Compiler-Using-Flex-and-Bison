@@ -13,6 +13,10 @@ from diagnosis.diagnose import diagnose
 from diagnosis.repair import repair_source, validate_source
 from diagnosis.repair_ranking import validate_and_rank_candidates
 from diagnosis.repair_context import explain_repair
+from diagnosis.semantic_repair import (
+    generate_semantic_candidates, rank_semantic_candidate,
+    verify_regression_contract,
+)
 from diagnosis.semantic_hints import compiler_findings
 
 app = Flask(__name__)
@@ -156,6 +160,60 @@ def api_repair_explain():
         "audit_note": (
             "The original source is never overwritten by this endpoint. "
             "Semantic preservation is not claimed solely from compiler acceptance."
+        ),
+    })
+
+
+@app.post("/api/repair/semantic")
+def api_semantic_repair():
+    """Generate control-flow-aware semantic candidates and verify explicit regressions."""
+    source, error = read_source()
+    if error:
+        return error
+    payload = request.get_json(silent=True) or {}
+    cases = payload.get("regression_cases")
+    if not isinstance(cases, list) or not cases:
+        return jsonify({
+            "error": "regression_cases is required. Supply explicit args, expected_stdout and expected_exit_code for each case.",
+            "source_preserved": True,
+        }), 400
+    candidates = generate_semantic_candidates(source)
+    results = []
+    for candidate in candidates:
+        try:
+            regression = verify_regression_contract(
+                candidate.source, cases,
+                native_compiler=payload.get("native_compiler", "cc"),
+                target_abi=payload.get("target_abi", "lp64"),
+            )
+            ranked = rank_semantic_candidate(candidate, regression)
+            results.append({
+                **ranked,
+                "regression": regression,
+            })
+        except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+            results.append({
+                **candidate.to_dict(),
+                "compiler_validated": False,
+                "regression_verified": False,
+                "eligible": False,
+                "verification_error": str(exc),
+                "selection_note": "Verification failed; original source preserved.",
+            })
+    selected = next((item for item in results if item.get("eligible")), None)
+    return jsonify({
+        "source": source,
+        "candidate_count": len(results),
+        "eligible_count": sum(bool(item.get("eligible")) for item in results),
+        "safe_to_apply": selected is not None,
+        "recommended_source": selected["source"] if selected else source,
+        "selected_candidate_id": selected["candidate_id"] if selected else None,
+        "candidates": results,
+        "semantic_equivalence_to_original_claimed": False,
+        "note": (
+            "Semantic initializer repairs alter behaviour on paths that previously "
+            "read an indeterminate value. Only an explicit passing regression "
+            "contract makes a candidate eligible; inspect and approve the diff."
         ),
     })
 
