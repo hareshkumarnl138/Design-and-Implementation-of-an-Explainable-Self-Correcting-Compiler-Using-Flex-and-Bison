@@ -37,6 +37,17 @@ class ProjectAnalysisTests(unittest.TestCase):
         self.assertEqual(report["include_edges"][0]["to"], "src/math.h")
         self.assertEqual(report["calls"][0]["name"], "ad")
 
+    def test_resolved_cross_file_call_creates_dependency_edge(self):
+        files = {
+            "main.c": "int main(void) { return add(1, 2); }",
+            "math.c": "int add(int a, int b) { return a + b; }",
+        }
+        report = analyze_project(files)
+        self.assertTrue(report["ok"], report["issues"])
+        self.assertEqual(len(report["dependency_edges"]), 1)
+        self.assertIn("math.c:add", report["dependency_edges"][0]["to"])
+        self.assertEqual(report["callers_by_function"]["add"], ["main.c:main"])
+
     def test_unique_same_arity_function_typo_produces_project_repair(self):
         candidates = generate_project_repair_candidates(PROJECT)
         self.assertEqual(len(candidates), 1)
