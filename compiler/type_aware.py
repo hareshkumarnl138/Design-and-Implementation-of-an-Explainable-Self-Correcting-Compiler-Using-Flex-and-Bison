@@ -43,6 +43,7 @@ class TypeEnvironment:
     abi: str = "lp64"
     globals: dict[str, CType] = field(default_factory=dict)
     locals: dict[str, dict[str, CType]] = field(default_factory=dict)
+    return_types: dict[str, CType] = field(default_factory=dict)
 
     @classmethod
     def from_lines(cls, lines: list[str], abi: str = "lp64") -> "TypeEnvironment":
@@ -56,6 +57,17 @@ class TypeEnvironment:
                 continue
             if line.startswith("end function"):
                 active_function = None
+                continue
+            if active_function is not None and line.startswith("# return-type "):
+                return_type = parse_type_name(line[len("# return-type "):], abi)
+                if return_type.category != "unsupported":
+                    env.return_types[active_function] = return_type
+                continue
+            parameter = re.match(r"^#\\s*parameter\\s+(.+?)\\s+([A-Za-z_]\\w*)$", line)
+            if active_function is not None and parameter:
+                parameter_type = parse_type_name(parameter.group(1), abi)
+                if parameter_type.category != "unsupported":
+                    env.locals.setdefault(active_function, {})[parameter.group(2)] = parameter_type
                 continue
             declaration = DECLARATION.match(line)
             if not declaration:
@@ -424,10 +436,11 @@ def _eval_binary(left: TypedConstant, operator: str, right: TypedConstant,
 
 def evaluate_expression(expression: str, constants: dict[str, TypedConstant],
                         env: TypeEnvironment, function_name: str,
-                        target_name: str | None = None) -> TypedConstant | None:
+                        target_name: str | None = None,
+                        target_ctype: CType | None = None) -> TypedConstant | None:
     """Evaluate only simple TAC scalar expressions where C semantics are known."""
     text = expression.strip()
-    target_type = env.get(function_name, target_name)
+    target_type = target_ctype or env.get(function_name, target_name)
 
     binary = BINARY.fullmatch(text)
     if binary:
