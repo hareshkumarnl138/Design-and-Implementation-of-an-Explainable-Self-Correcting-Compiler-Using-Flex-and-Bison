@@ -18,9 +18,9 @@ void yyerror(const char *message);
 %union { char *text; AstNode *node; }
 /* Free semantic values discarded during Bison error recovery. */
 %destructor { free($$); } <text>
-%destructor { ast_free($); } <node>
+%destructor { ast_free($$); } <node>
 /* The accepted root is owned and freed by parser_main.c. */
-%destructor { (void)$; } translation_unit
+%destructor { /* parser_main owns and frees the accepted root */ } translation_unit
 %token TOK_ERROR 257
 %token TOK_KW_INT 258 TOK_KW_FLOAT 259 TOK_KW_DOUBLE 260 TOK_KW_CHAR 261 TOK_KW_VOID 262
 %token TOK_KW_IF 263 TOK_KW_ELSE 264 TOK_KW_WHILE 265 TOK_KW_FOR 266 TOK_KW_DO 267 TOK_KW_RETURN 268 TOK_KW_BREAK 269 TOK_KW_CONTINUE 270
