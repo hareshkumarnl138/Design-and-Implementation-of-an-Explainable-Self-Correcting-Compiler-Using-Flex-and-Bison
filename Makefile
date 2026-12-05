@@ -1,5 +1,5 @@
 # Top-level entry point.
-.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair clean
+.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair semantic-repair clean
 
 all: build
 build:
@@ -25,6 +25,9 @@ repair-ranking: build
 
 context-repair: build
 	python3 stage313_validate.py
+
+semantic-repair: build
+	python3 stage314_validate.py
 
 sanitizer-test:
 	$(MAKE) -C compiler clean
