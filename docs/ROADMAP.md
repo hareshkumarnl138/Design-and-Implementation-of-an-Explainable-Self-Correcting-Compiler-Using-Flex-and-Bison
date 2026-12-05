@@ -135,3 +135,6 @@ python3 stage316_validate.py
 The report is written to \`artifacts/stage316/stage316-report.json\`. Tests are in \`tests/test_interprocedural_analysis.py\`.
 
 Limitations: the analysis is restricted to explicit scalar identifier references and uniquely resolved direct calls in the compiler's supported C subset. Pointer aliases, escaped addresses, arrays/aggregates, function pointers, indirect calls, concurrency, full \`extern\`/linkage semantics, and complete ISO C memory-model behaviour are not modelled. Global spelling proposals require human review.
+
+
+| 26 | Advanced interprocedural control-flow, global state propagation and side-effect analysis | Added conservative whole-program control-flow summaries, propagated global read/write effects, recursion detection and advisory cross-module optimization opportunities; no automatic transformation is performed |
