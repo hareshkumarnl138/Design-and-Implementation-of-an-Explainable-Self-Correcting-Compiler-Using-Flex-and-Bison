@@ -1,5 +1,5 @@
 # Top-level entry point.
-.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair semantic-repair project-analysis interprocedural-analysis whole-program-semantics program-slicing ssa-analysis advanced-optimization memory-ssa licm-transform interprocedural-memory advanced-optimization-324 interprocedural-optimization-325 profile-guided-optimization-326 clean
+.PHONY: all build test robustness sanitizer-test fuzz fault-injection repair-ranking context-repair semantic-repair project-analysis interprocedural-analysis whole-program-semantics program-slicing ssa-analysis advanced-optimization memory-ssa licm-transform interprocedural-memory advanced-optimization-324 interprocedural-optimization-325 profile-guided-optimization-326 native-profile-327 clean
 
 all: build
 build:
@@ -75,3 +75,7 @@ interprocedural-optimization-325: build
 
 profile-guided-optimization-326: build
 	python3 stage326_validate.py
+
+
+native-profile-327:
+	python3 stage327_validate.py

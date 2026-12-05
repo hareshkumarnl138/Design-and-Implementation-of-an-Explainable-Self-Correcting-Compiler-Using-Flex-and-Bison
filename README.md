@@ -19,7 +19,7 @@ A compiler project for a defined subset of C. It combines a Flex lexer, Bison pa
 - Conservative repair candidate generation
 - Compiler-backed validation of repair candidates using the Flex/Bison parser and semantic pass
 - Flask JSON API and browser UI
-- Profile-guided hot-path analysis, adaptive leaf inlining, and TAC VM runtime microbenchmarking (Stage 3.26)\n- Automated lexer, parser, diagnosis, repair-validation, and API tests
+- Profile-guided hot-path analysis, adaptive leaf inlining, and TAC VM runtime microbenchmarking (Stage 3.26)\n- Native GCC profile generation/use, optional Linux hardware performance counters, and benchmark-driven native optimization-level selection (Stage 3.27)\n- Automated lexer, parser, diagnosis, repair-validation, and API tests
 
 The parser is not a complete ISO C parser. TAC is an educational intermediate representation, not machine code. Some C constructs and control-flow details (including full pointer/array semantics) are not yet supported. Diagnosis rules remain heuristics and can miss errors or report false positives. A repair is applied by the API only when the compiler executable is available and accepts the candidate; all changes should still be reviewed.
 
@@ -567,3 +567,16 @@ Example profile:
 ```
 
 The default hot thresholds are 100 executions for functions, blocks, and call sites. Benchmark defaults are 25 executions per sample and 5 samples; the API accepts optional integer overrides from 1 to 10000. Measurements are Python TAC VM microbenchmarks, not native machine-code timings. Profiles are caller-supplied; production native instrumentation is not yet implemented. Inlining remains limited to the supported pure straight-line scalar leaf subset and bounded differential checks, not a formal proof for all C programs.
+
+
+## Stage 3.27 — Native profile instrumentation, hardware counters and benchmark-driven optimization
+
+Run the native PGO and benchmark campaign:
+
+```bash
+make native-profile-327
+```
+
+The `diagnosis/stage327_native_pgo.py` module exposes `collect_native_profile` and `benchmark_native_cost_model`. The first compiles trusted C with GCC `-fprofile-generate`, executes the supplied workload, verifies that profile data was produced, then compiles a second binary with `-fprofile-use` and `-fprofile-correction`. The second compiles selectable `-O0`, `-O1`, `-O2`, and `-O3` candidates, warms them up, measures repeated native process runtimes, and selects the lowest median runtime. Optional Linux `perf stat` collection requests cycles, instructions, branches, branch misses and cache events; permission or host restrictions are reported as unavailable rather than treated as a failure.
+
+This is native compiler PGO and benchmark-driven compiler-flag selection, not custom machine-code generation from the project's TAC. The GCC profile data is consumed by the PGO build, but function-level counter extraction is not yet surfaced in the report. Benchmarks are workload/machine-specific and short runs can be dominated by process startup. Native programs run with the current user's permissions; only benchmark trusted source.
