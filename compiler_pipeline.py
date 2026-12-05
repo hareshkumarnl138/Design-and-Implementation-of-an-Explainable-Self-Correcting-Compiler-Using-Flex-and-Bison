@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from compiler.tac_optimizer import optimize_tac
+from compiler.tac_vm import compare_tac
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_COMPILER = ROOT / "compiler" / "build" / "parser"
@@ -69,6 +70,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="print basic blocks and CFG successors (with -O1)")
     parser.add_argument("--report", action="store_true",
                         help="print before/after TAC instruction counts (with -O1)")
+    parser.add_argument(
+        "--validate", action="store_true",
+        help="execute raw and optimized TAC in the differential VM and compare output/return",
+    )
+    parser.add_argument(
+        "--case", action="append", default=[],
+        help="JSON array of main() arguments for one validation case; repeat for a test matrix",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -82,6 +91,41 @@ def main(argv: list[str] | None = None) -> int:
 
         optimized, blocks = optimize_tac(raw, target_abi=args.target_abi)
         sys.stdout.write(optimized)
+        if args.validate:
+            import json
+            try:
+                validation_cases = [json.loads(case) for case in args.case] if args.case else [[]]
+                if any(not isinstance(case, list) for case in validation_cases):
+                    raise ValueError("each --case value must be a JSON array")
+            except (json.JSONDecodeError, ValueError) as exc:
+                print(f"differential validation: invalid --case: {exc}", file=sys.stderr)
+                return 2
+            report = compare_tac(
+                raw, optimized, target_abi=args.target_abi, cases=validation_cases
+            )
+            if not report.passed:
+                print(
+                    f"Differential validation FAILED ({report.comparisons} case(s)).",
+                    file=sys.stderr,
+                )
+                for index, case in enumerate(report.cases, 1):
+                    if not case.equal:
+                        print(f"  Case {index}, main args={list(case.args)!r}: {case.reason}",
+                              file=sys.stderr)
+                        if case.raw is not None:
+                            print("  Raw trace:", file=sys.stderr)
+                            for entry in case.raw.trace[-8:]:
+                                print(f"    {entry}", file=sys.stderr)
+                        if case.optimized is not None:
+                            print("  Optimized trace:", file=sys.stderr)
+                            for entry in case.optimized.trace[-8:]:
+                                print(f"    {entry}", file=sys.stderr)
+                return 3
+            print(
+                f"Differential validation PASSED ({report.comparisons} case(s)): "
+                "stdout and return values match.",
+                file=sys.stderr,
+            )
         if args.blocks:
             print("\nBasic blocks and CFG successors:", file=sys.stderr)
             for block in blocks:
