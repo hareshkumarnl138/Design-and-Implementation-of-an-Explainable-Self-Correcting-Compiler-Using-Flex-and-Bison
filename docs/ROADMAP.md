@@ -24,6 +24,7 @@ Each step should finish with a successful build, passing tests, and a commit. CI
 | 18 | Extended constant evaluation and operator folding | Implemented decimal scientific floats, C integer bases and suffixes, arithmetic/comparison/bitwise/logical operators, unary operators, C-style integer division/remainder, and string-literal-safe substitution; full C conversion/overflow rules remain future work |
 | 19 | Call-aware constant preservation | Implemented targeted call invalidation for globals and address-taken locals while retaining non-escaped local scalar constants; pointer alias and full C memory-model analysis remain future work |
 | 20 | Type-aware and overflow-safe TAC optimization | Implemented LP64/LLP64 scalar type profiles, declaration/return/parameter metadata, C integer promotions and usual arithmetic conversions, signed overflow guards, unsigned wrapping, assignment/return conversions, and float32/binary64 rounding; full ISO C and long-double modelling remain future work |
+| 21 | Optimization validation and differential testing | Implemented a fail-closed TAC VM, raw-versus-optimized stdout/return comparison, multiple main argument cases, execution traces on mismatch, and real-fixture factorial/printf regression coverage; full C runtime and native equivalence proof remain future work |
 
 ## Build and test
 
@@ -56,3 +57,8 @@ The compiler subproject builds the standalone lexer and parser:
 ## Current limitations
 
 The grammar accepts a practical subset of C, not the full ISO C language. The parser builds an AST and performs scope-aware semantic checks, including function argument count/type validation and local initialization warnings. Pointer/array types, full C compatibility rules, and CFG-based definite-assignment analysis and global per-function TAC optimization are implemented for the supported C subset; pointer/array aliasing and full ISO C sequencing remain incomplete. TAC generation is educational and resolves `break` and `continue` to the nearest enclosing loop labels; some advanced C expression semantics are simplified. The Python diagnosis and repair rules are heuristics and are not substitutes for parser-aware validation. Compiler validation prevents an invalid candidate from being applied, but does not prove that a heuristic edit matches the programmer's intent.
+
+
+## Stage 3.5 — Optimization validation and differential testing
+
+The validation path compiles source to raw TAC, optimizes it, and runs both TAC variants in the same deterministic subset VM. It compares observable stdout and the `main()` return value across one or more supplied argument cases. Unsupported TAC is a validation failure, not a pass. The VM currently covers the repository's scalar TAC, local function calls, branches/loops, and basic console output; full C memory, I/O, and external-runtime behavior remain outside its scope.
