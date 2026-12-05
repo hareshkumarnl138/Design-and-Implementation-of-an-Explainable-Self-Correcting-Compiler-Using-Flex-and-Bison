@@ -26,7 +26,7 @@ class RandomizedGeneratorTests(unittest.TestCase):
         programs = generate_programs(seed=20261205, count=30)
         for program in programs:
             self.assertRegex(program.source, r"int limit = [1-5];")
-            self.assertNotRegex(program.source, r"/\\s*0\\b")
+            self.assertNotRegex(program.source, r"/\s*0\b")
             self.assertIn("return value % 100;", program.source)
 
 
