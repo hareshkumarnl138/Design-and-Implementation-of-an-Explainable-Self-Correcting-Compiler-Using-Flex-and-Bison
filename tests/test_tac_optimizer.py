@@ -363,7 +363,7 @@ class TacOptimizerTests(unittest.TestCase):
             "end function main\n"
         )
         optimized, _ = optimize_tac(source)
-        self.assertIn("return 0", optimized)
+        self.assertIn("return 0U", optimized)
 
     def test_mixed_signed_unsigned_comparison_uses_unsigned_conversion(self):
         source = (
@@ -430,7 +430,7 @@ class TacOptimizerTests(unittest.TestCase):
         )
         lp64, _ = optimize_tac(source, target_abi="lp64")
         llp64, _ = optimize_tac(source, target_abi="llp64")
-        self.assertIn("return 4294967295", lp64)
+        self.assertIn("return 4294967295L", lp64)
         self.assertIn("value = 4294967295L", llp64)
         self.assertIn("return value", llp64)
 
@@ -447,7 +447,7 @@ class TacOptimizerTests(unittest.TestCase):
             "end function main\n"
         )
         optimized, _ = optimize_tac(source)
-        self.assertIn("return 0.300000012", optimized)
+        self.assertIn("return 0.300000012f", optimized)
 
     def test_double_rounding_keeps_binary64_precision(self):
         source = (
@@ -487,8 +487,8 @@ class TacOptimizerTests(unittest.TestCase):
             "end function main\n"
         )
         optimized, _ = optimize_tac(source)
-        self.assertIn("value = 16777216.0", optimized)
-        self.assertIn("return 16777216.0", optimized)
+        self.assertIn("value = 16777216.0f", optimized)
+        self.assertIn("return 16777216.0f", optimized)
 
     def test_float_overflow_is_not_folded(self):
         source = (
@@ -501,7 +501,7 @@ class TacOptimizerTests(unittest.TestCase):
             "end function main\n"
         )
         optimized, _ = optimize_tac(source)
-        self.assertIn("t1 = 3.39999995e+38 * 2.0", optimized)
+        self.assertIn("t1 = 3.39999995e+38f * 2.0f", optimized)
         self.assertIn("return t1", optimized)
 
     def test_signed_division_minimum_by_negative_one_is_not_folded(self):
@@ -515,7 +515,7 @@ class TacOptimizerTests(unittest.TestCase):
             "end function main\n"
         )
         optimized, _ = optimize_tac(source)
-        self.assertIn("t2 = -2147483648 / -1", optimized)
+        self.assertIn("t2 = t1 / -1", optimized)
 
     def test_long_double_is_not_folded_with_binary64_evaluator(self):
         source = (
