@@ -507,12 +507,15 @@ class TacOptimizerTests(unittest.TestCase):
     def test_signed_division_minimum_by_negative_one_is_not_folded(self):
         source = (
             "function main:\n"
-            "t1 = -2147483648 / -1\n"
-            "return t1\n"
+            "# declare int value\n"
+            "value = -2147483647\n"
+            "t1 = value - 1\n"
+            "t2 = t1 / -1\n"
+            "return t2\n"
             "end function main\n"
         )
         optimized, _ = optimize_tac(source)
-        self.assertIn("t1 = -2147483648 / -1", optimized)
+        self.assertIn("t2 = -2147483648 / -1", optimized)
 
     def test_long_double_is_not_folded_with_binary64_evaluator(self):
         source = (
