@@ -39,7 +39,9 @@ jobs:
         run: python stage313_validate.py --report artifacts/stage313/stage313-report.json
       - name: Run Stage 3.14 semantic repair and regression campaign
         run: python stage314_validate.py --report artifacts/stage314/stage314-report.json
-      - name: Upload Stage 3.9 through 3.14 test artifacts
+      - name: Run Stage 3.15 multi-file project analysis campaign
+        run: python stage315_validate.py --report artifacts/stage315/stage315-report.json
+      - name: Upload Stage 3.9 through 3.15 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
