@@ -6,6 +6,7 @@ A candidate is eligible only after real compiler validation and TAC generation.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -53,7 +54,7 @@ def _make_candidate(original: str, candidate: str, rule: str,
     if candidate == original:
         return None
     return RepairCandidate(
-        candidate_id=f"{rule.lower()}-{abs(hash(candidate)) & 0xffffffff:08x}",
+        candidate_id=f"{rule.lower()}-{hashlib.sha256(candidate.encode('utf-8')).hexdigest()[:10]}",
         rule=rule, source=candidate, explanation=explanation,
         edit_cost=_edit_cost(original, candidate),
         diagnostic_evidence=evidence, rule_reliability=reliability,
