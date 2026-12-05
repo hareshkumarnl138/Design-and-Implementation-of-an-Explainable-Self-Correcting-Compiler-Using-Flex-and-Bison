@@ -19,6 +19,7 @@ from diagnosis.semantic_repair import (
     verify_regression_contract,
 )
 from diagnosis.semantic_hints import compiler_findings
+from diagnosis.project_analysis import analyze_project, analyze_and_repair_project
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -49,6 +50,42 @@ def health():
         "service": "smartfix-compiler-api",
         "compiler_available": compiler["available"],
     })
+
+
+def read_project_files():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or not isinstance(payload.get("files"), dict):
+        return None, (jsonify({"error": "Expected JSON with a 'files' object mapping relative .c paths to source strings."}), 400)
+    files = payload["files"]
+    if not files or len(files) > 32:
+        return None, (jsonify({"error": "Provide between 1 and 32 project source files."}), 400)
+    if any(not isinstance(value, str) for value in files.values()):
+        return None, (jsonify({"error": "Every project file value must be a source string."}), 400)
+    return files, None
+
+
+@app.post("/api/project/analyze")
+def api_project_analyze():
+    files, error = read_project_files()
+    if error:
+        return error
+    try:
+        result = analyze_project(files)
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
+
+
+@app.post("/api/project/repair")
+def api_project_repair():
+    files, error = read_project_files()
+    if error:
+        return error
+    try:
+        result = analyze_and_repair_project(files)
+    except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
 
 
 @app.post("/api/diagnose")
