@@ -283,7 +283,7 @@ def api_project_interprocedural_optimization():
                 return jsonify({"ok": False, "path": path,
                     "diagnostic": run.stderr.strip() or run.stdout.strip()}), 400
             tac_by_file[path] = run.stdout
-        joined = "\\n".join(tac_by_file.values())
+        joined = "\n".join(tac_by_file.values())
         report = analyze_interprocedural_optimization(joined)
         report["verified_inlining"] = inline_leaf_calls(joined)
     except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as exc:

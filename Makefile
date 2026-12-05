@@ -67,4 +67,7 @@ interprocedural-memory: build
 
 advanced-optimization-324: build
 	python3 stage324_validate.py
-\n\ninterprocedural-optimization-325: build\n\tpython3 stage325_validate.py\n
+
+
+interprocedural-optimization-325: build
+	python3 stage325_validate.py
