@@ -40,7 +40,7 @@ class SemanticRepairCandidate:
 def generate_semantic_candidates(source: str) -> list[SemanticRepairCandidate]:
     """Propose initializer candidates only for compiler-confirmed uninitialized reads."""
     validation = validate_source(source)
-    if not validation["available"] or validation["valid"]:
+    if not validation["available"]:
         return []
     findings = [
         item for item in compiler_findings(source, validation["stderr"])
