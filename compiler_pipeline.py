@@ -3,6 +3,7 @@
 Run from the repository root:
     python3 compiler_pipeline.py source.c -O0
     python3 compiler_pipeline.py source.c -O1 --blocks --report
+    python3 compiler_pipeline.py source.c -O1 --target-abi llp64
 """
 from __future__ import annotations
 
