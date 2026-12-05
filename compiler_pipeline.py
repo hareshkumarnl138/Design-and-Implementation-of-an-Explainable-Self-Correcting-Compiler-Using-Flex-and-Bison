@@ -79,6 +79,9 @@ def main(argv: list[str] | None = None) -> int:
         help="JSON array of main() arguments for one validation case; repeat for a test matrix",
     )
     args = parser.parse_args(argv)
+    if args.validate and args.optimization != 1:
+        print("differential validation requires -O1", file=sys.stderr)
+        return 2
 
     try:
         raw = compile_to_tac(args.source, args.compiler)
