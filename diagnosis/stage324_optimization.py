@@ -94,7 +94,9 @@ def memory_aware_gvn(tac):
    if not m:
     if "call " in line or "[" in line or "*" in line or "&" in line:epoch+=1
     continue
-   lhs,rhs=m.groups();key=_canonical(rhs,names)
+   lhs,rhs=m.groups()
+   if rhs.startswith("call ") or "[" in rhs or "*" in rhs or "&" in rhs:epoch+=1
+   key=_canonical(rhs,names)
    if key is not None:
     scoped=(epoch,key)
     if scoped in values:items.append({"block":b.name,"instruction":line,"equivalent_to":values[scoped],"memory_epoch":epoch})
