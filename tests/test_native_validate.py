@@ -28,28 +28,20 @@ class NativeValidationTests(unittest.TestCase):
         self.assertTrue(case.optimized_matches_native)
 
     def test_scalar_main_arguments_are_passed_to_native_and_tac_equally(self):
-        with tempfile.TemporaryDirectory(prefix="native-main-args-") as directory:
-            source = Path(directory) / "main_args.c"
-            source.write_text(
-                '#include <stdio.h>\n'
-                'int main(int flag) {\n'
-                '    printf("flag=%d\\n", flag);\n'
-                '    return flag;\n'
-                '}\n',
-                encoding="utf-8",
-            )
-            raw = compile_to_tac(str(source), DEFAULT_COMPILER)
-            optimized, _ = optimize_tac(raw, target_abi="llp64")
-            report = compare_native(
-                source, raw, optimized, target_abi="llp64",
-                cases=[[0], [7], [42]], native_compiler=NATIVE_COMPILER,
-            )
-            self.assertTrue(report.passed, [case.reason for case in report.cases])
-            self.assertEqual(
-                [case.native.stdout for case in report.cases],
-                ["flag=0\n", "flag=7\n", "flag=42\n"],
-            )
-            self.assertEqual([case.native.exit_code for case in report.cases], [0, 7, 42])
+        source = ROOT / "tests" / "fixtures" / "native_args.c"
+        raw = compile_to_tac(str(source), DEFAULT_COMPILER)
+        optimized, _ = optimize_tac(raw, target_abi="llp64")
+        report = compare_native(
+            source, raw, optimized, target_abi="llp64",
+            cases=[[0], [1], [42]], native_compiler=NATIVE_COMPILER,
+        )
+        self.assertTrue(report.passed, [case.reason for case in report.cases])
+        self.assertEqual(report.comparisons, 3)
+        self.assertEqual(
+            [case.native.stdout for case in report.cases],
+            ["flag=0\\n", "flag=1\\n", "flag=42\\n"],
+        )
+        self.assertEqual([case.native.exit_code for case in report.cases], [0, 1, 42])
 
     def test_native_comparison_detects_optimized_tac_mismatch(self):
         source = ROOT / "tests" / "fixtures" / "valid_basic.c"
