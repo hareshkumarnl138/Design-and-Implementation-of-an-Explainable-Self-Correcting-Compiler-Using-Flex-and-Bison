@@ -7,6 +7,10 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .type_aware import (
+    TypeEnvironment, TypedConstant, evaluate_expression, format_constant,
+)
+
 LABEL = re.compile(r"^(L[\w]*):$")
 GOTO = re.compile(r"^goto\s+(L[\w]*)(?:\s+#.*)?$")
 COND_BRANCH = re.compile(
@@ -190,8 +194,9 @@ def build_basic_blocks(lines: list[str]) -> list[BasicBlock]:
     return blocks
 
 
-def _value(token: str, constants: dict[str, str]) -> str:
-    return constants.get(token, token)
+def _value(token: str, constants: dict[str, TypedConstant]) -> str:
+    constant = constants.get(token)
+    return format_constant(constant) if constant is not None else token
 
 
 def _parse_number(token: str) -> int | float | None:
@@ -360,8 +365,9 @@ def _constant_truth(text: str) -> bool | None:
 
 
 
-def _transfer(block: BasicBlock, incoming: dict[str, str],
-              call_effects: CallEffects) -> dict[str, str]:
+def _transfer(block: BasicBlock, incoming: dict[str, TypedConstant],
+              call_effects: CallEffects,
+              type_env: TypeEnvironment) -> dict[str, TypedConstant]:
     constants = dict(incoming)
     for raw in block.instructions:
         line = raw.strip()
@@ -370,24 +376,19 @@ def _transfer(block: BasicBlock, incoming: dict[str, str],
         assignment = ASSIGN.match(line)
         if assignment:
             target, rhs = assignment.groups()
-            rhs = _replace_constants(rhs, constants)
-            unary = _fold_unary(rhs)
-            if unary is not None:
-                rhs = unary
-            binary = BINARY.fullmatch(rhs)
-            if binary:
-                left, operator, right = binary.groups()
-                folded = _fold(left, operator, right)
-                rhs = folded if folded is not None else rhs
             if rhs.lstrip().startswith("call "):
                 _invalidate_call_constants(
                     constants, call_effects.invalidated_for(block.function_name)
                 )
                 constants.pop(target, None)
-            elif _parse_number(rhs) is not None:
-                constants[target] = _format_number(_parse_number(rhs))
             else:
-                constants.pop(target, None)
+                evaluated = evaluate_expression(
+                    rhs, constants, type_env, block.function_name, target_name=target
+                )
+                if evaluated is not None:
+                    constants[target] = evaluated
+                else:
+                    constants.pop(target, None)
             continue
         if line.startswith("call "):
             _invalidate_call_constants(
@@ -433,7 +434,8 @@ def _meet_constants(states: list[dict[str, str]]) -> dict[str, str]:
 
 
 def _global_constant_propagation(blocks: list[BasicBlock],
-                                 call_effects: CallEffects) -> None:
+                                 call_effects: CallEffects,
+                                 type_env: TypeEnvironment) -> None:
     """Solve forward available-constant facts over the whole CFG to a fixed point."""
     by_name, predecessors, entries = _block_maps(blocks)
     reachable = _reachable(blocks)
@@ -465,7 +467,7 @@ def _global_constant_propagation(blocks: list[BasicBlock],
             if in_states[name] != incoming:
                 in_states[name] = incoming
                 changed = True
-            outgoing = _transfer(block, incoming, call_effects)
+            outgoing = _transfer(block, incoming, call_effects, type_env)
             if out_states[name] != outgoing:
                 out_states[name] = outgoing
                 changed = True
@@ -484,37 +486,36 @@ def _global_constant_propagation(blocks: list[BasicBlock],
             assignment = ASSIGN.match(line)
             if assignment:
                 target, rhs = assignment.groups()
-                rhs = _replace_constants(rhs, constants)
-                unary = _fold_unary(rhs)
-                if unary is not None:
-                    rhs = unary
-                binary = BINARY.fullmatch(rhs)
-                if binary:
-                    left, operator, right = binary.groups()
-                    folded = _fold(left, operator, right)
-                    if folded is not None:
-                        rhs = folded
-                rewritten.append(f"{target} = {rhs}")
+                evaluated = None
+                if not rhs.lstrip().startswith("call "):
+                    evaluated = evaluate_expression(
+                        rhs, constants, type_env, block.function_name, target_name=target
+                    )
+                rendered_rhs = (
+                    format_constant(evaluated) if evaluated is not None
+                    else _replace_constants(rhs, constants)
+                )
+                rewritten.append(f"{target} = {rendered_rhs}")
                 if rhs.lstrip().startswith("call "):
                     _invalidate_call_constants(
                         constants, call_effects.invalidated_for(block.function_name)
                     )
                     constants.pop(target, None)
-                elif _parse_number(rhs) is not None:
-                    constants[target] = _format_number(_parse_number(rhs))
+                elif evaluated is not None:
+                    constants[target] = evaluated
                 else:
                     constants.pop(target, None)
             else:
                 rewritten_line = _replace_constants(line, constants)
                 if line.startswith("return "):
-                    return_expression = rewritten_line[len("return "):].strip()
-                    folded = _fold_unary(return_expression)
-                    binary = BINARY.fullmatch(return_expression)
-                    if folded is None and binary:
-                        left, operator, right = binary.groups()
-                        folded = _fold(left, operator, right)
-                    if folded is not None:
-                        rewritten_line = f"return {folded}"
+                    return_expression = line[len("return "):].strip()
+                    return_type = type_env.return_types.get(block.function_name)
+                    evaluated_return = evaluate_expression(
+                        return_expression, constants, type_env, block.function_name,
+                        target_ctype=return_type,
+                    )
+                    if evaluated_return is not None:
+                        rewritten_line = f"return {format_constant(evaluated_return)}"
                 rewritten.append(rewritten_line)
                 if line.startswith("call "):
                     _invalidate_call_constants(
@@ -643,16 +644,19 @@ def optimize_block(block: BasicBlock) -> BasicBlock:
     return block
 
 
-def optimize_tac(text: str) -> tuple[str, list[BasicBlock]]:
-    """Run global constant propagation, branch pruning and dead-temp elimination."""
+def optimize_tac(text: str, target_abi: str = "lp64") -> tuple[str, list[BasicBlock]]:
+    """Run typed global propagation, safe folding, branch pruning and DCE."""
+    if target_abi not in {"lp64", "llp64"}:
+        raise ValueError(f"unsupported target ABI: {target_abi}")
     lines = text.splitlines()
     blocks = build_basic_blocks(lines)
     call_effects = _collect_call_effects(lines)
+    type_env = TypeEnvironment.from_lines(lines, target_abi)
 
     # Branch pruning can expose new unreachable blocks and new join facts.
     for _ in range(max(2, len(blocks) + 1)):
         before = [line for block in blocks for line in block.instructions]
-        _global_constant_propagation(blocks, call_effects)
+        _global_constant_propagation(blocks, call_effects, type_env)
         _simplify_constant_branches(blocks)
         blocks = _remove_unreachable(blocks)
         after = [line for block in blocks for line in block.instructions]
@@ -670,11 +674,15 @@ def main() -> int:
     parser.add_argument("input", help="TAC text file, or - for stdin")
     parser.add_argument("-o", "--output", help="write optimized TAC to this file")
     parser.add_argument("--blocks", action="store_true", help="print basic-block and CFG summary")
+    parser.add_argument(
+        "--target-abi", choices=("lp64", "llp64"), default="lp64",
+        help="C data model: lp64 (Unix-like 64-bit) or llp64 (Windows 64-bit)",
+    )
     args = parser.parse_args()
     import sys
 
     source = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8")
-    optimized, blocks = optimize_tac(source)
+    optimized, blocks = optimize_tac(source, target_abi=args.target_abi)
     if args.output:
         Path(args.output).write_text(optimized, encoding="utf-8")
     else:
