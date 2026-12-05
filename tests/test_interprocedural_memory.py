@@ -13,6 +13,12 @@ class InterproceduralMemoryTests(unittest.TestCase):
     def test_points_to_records_address_escape(self):
         r=analyze_project_memory({},{"main.c":"function main:\nt1 = &local\nreturn 0\nend function main\n"})
         self.assertIn("local",r["interprocedural_points_to"]["escaped_objects"])
+    def test_direct_pointer_assignment_resolves_indirect_target(self):
+        tac={"main.c":"function main:\np = &local\nt1 = *p\nreturn t1\nend function main\n"}
+        r=analyze_project_memory({},tac)
+        points=r["functions"]["main.c:main"]["points_to"]
+        self.assertEqual(points["pointer_targets"]["p"],["local"])
+        self.assertIn("local",points["indirect_targets"])
     def test_unknown_external_call_clobbers_globals(self):
         r=analyze_project_memory({},{"main.c":"# declare int shared\nfunction main:\nt1 = call external, 0\nreturn t1\nend function main\n"})
         event=r["functions"]["main.c:main"]["events"][0]

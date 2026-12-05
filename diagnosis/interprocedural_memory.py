@@ -44,14 +44,26 @@ def analyze_project_memory(files: dict[str,str], tac_by_file: dict[str,str]) -> 
     escaped=set(); unknown_aliases=[]; direct={}
     for key,item in all_functions.items():
         lines=item["lines"]; pts=points_to[key]; reads=set(); writes=set(); calls=[]
+        pointer_targets=defaultdict(set)
         for line in lines:
+            match=ASSIGN.match(line)
+            if match:
+                lhs,rhs=match.groups()
+                address=ADDRESS.search(rhs)
+                if address:
+                    target=address.group(1)
+                    pointer_targets[lhs].add(target)
+                    pts["escaped_objects"].add(target); escaped.add(target)
+                elif re.fullmatch(r"[A-Za-z_]\\w*",rhs) and rhs in pointer_targets:
+                    pointer_targets[lhs].update(pointer_targets[rhs])
             for m in ADDRESS.finditer(line):
                 name=m.group(1); pts["escaped_objects"].add(name); escaped.add(name)
             for pattern in (DEREF,INDEX):
                 for m in pattern.finditer(line):
                     name=m.group(1)
-                    pts["indirect_targets"].add(name)
-                    if name not in globals_by_name: unknown_aliases.append({"function":key,"instruction":line,"target":name})
+                    resolved=pointer_targets.get(name,set())
+                    pts["indirect_targets"].update(resolved or {"*unknown*"})
+                    if not resolved: unknown_aliases.append({"function":key,"instruction":line,"target":name})
             call=CALL.search(line)
             if call:
                 targets=by_name.get(call.group(1),[])
@@ -61,7 +73,7 @@ def analyze_project_memory(files: dict[str,str], tac_by_file: dict[str,str]) -> 
             lhs=match.group(1) if match else ""
             reads.update(set(IDENT.findall(rhs)) & set(globals_by_name))
             if lhs in globals_by_name: writes.add(lhs)
-        direct[key]={"reads":reads,"writes":writes,"calls":calls}
+        direct[key]={"reads":reads,"writes":writes,"calls":calls,"pointer_targets":pointer_targets}
     # Propagate global effects and escaped/indirect object sets to a fixed point.
     summaries={k:{"reads":set(v["reads"]),"writes":set(v["writes"]),
                   "escaped":set(points_to[k]["escaped_objects"]),
@@ -114,7 +126,7 @@ def analyze_project_memory(files: dict[str,str], tac_by_file: dict[str,str]) -> 
                     "call_targets":call_targets})
         reports[key]={"memory_ssa":chains,"events":events,"unknown_memory_clobbers":unknown,
             "transitive_effects":{"reads":sorted(s["reads"]),"writes":sorted(s["writes"])},
-            "points_to":{"escaped_objects":sorted(s["escaped"]),"indirect_targets":sorted(s["indirect"])}}
+            "points_to":{"escaped_objects":sorted(s["escaped"]),"indirect_targets":sorted(s["indirect"]),"pointer_targets":{p:sorted(v) for p,v in direct[key]["pointer_targets"].items()}}}
     # Dependence-aware global code motion screening: only arithmetic temporaries
     # with no global/indirect dependencies become eligible advisory candidates.
     candidates=[]
@@ -127,7 +139,7 @@ def analyze_project_memory(files: dict[str,str], tac_by_file: dict[str,str]) -> 
             if not re.fullmatch(r"t\d+",target): continue
             if not re.fullmatch(r"[\w\s.+*/%|^<>!=()-]+",rhs): continue
             if set(IDENT.findall(rhs)) & set(globals_by_name): continue
-            if any(CALL.search(x) or MEMORY_SYNTAX.search(x) for x in item["lines"]): continue
+            if any(CALL.search(x) or MEMORY_SYNTAX.search(x) for x in item["lines"][:i]): continue
             candidates.append({"function":key,"instruction":line,"instruction_index":i,
                 "motion_class":"pure_scalar_candidate","memory_dependencies":[],
                 "eligible_for_global_code_motion":True,
@@ -142,7 +154,7 @@ def analyze_project_memory(files: dict[str,str], tac_by_file: dict[str,str]) -> 
         "candidate_count":len(candidates),"fixed_point_iterations":iterations,
         "fixed_point_reached":not changed,
         "limitations":["Per-function entry memory versions are not a linker-level unified memory graph.",
-          "Address escape and indirect-target propagation are syntactic and do not solve arbitrary pointer assignments or pointer arithmetic.",
+          "Points-to propagation handles direct address assignments and simple pointer copies only; arbitrary pointer arithmetic and alias joins are not solved.",
           "Unknown/external calls conservatively read and write all indexed globals.",
           "Heap, arrays/aggregates, function pointers, volatile/atomic, concurrency and external I/O are incomplete.",
           "Global code motion is screened and reported as proof obligations; this stage does not rewrite TAC.",
