@@ -197,3 +197,8 @@ Added `diagnosis/stage327_native_pgo.py` with a GCC native profile-generation/us
 ## Stage 3.28 — Machine-level IR, register allocation, instruction selection and native code generation
 
 Added `compiler/machine_backend.py` to lower a bounded TAC subset into machine IR, compute live intervals, allocate two x86-64 caller-saved registers with stack spills, select integer instructions, and emit GNU x86-64 System V assembly. Added native executable validation, unit tests, CI campaign and `make native-codegen-328`. Scope is signed scalar integer operations, simple branches and returns. Calls, globals, pointers/arrays, floating point, unsigned semantics and complete ABI support remain future work.
+
+
+## Stage 3.29 — Advanced register allocation and multi-function native linking
+
+Implemented an educational interference-graph allocator using conservative linear live intervals, deterministic graph simplification/colour selection, four callee-saved x86-64 registers, explicit stack spills, System V scalar argument/return registers, direct intra-module function calls, and multi-function assembly linking. Validation covers graph conflicts, spill-frame layout, call lowering, unresolved symbols, and a native multi-function executable. Full CFG liveness, stack arguments, variadic calls, floating-point and complete C ABI support remain future work.

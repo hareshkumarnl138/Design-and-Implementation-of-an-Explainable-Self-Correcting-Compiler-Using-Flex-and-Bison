@@ -587,3 +587,17 @@ This is native compiler PGO and benchmark-driven compiler-flag selection, not cu
 Run the deterministic native backend campaign with `make native-codegen-328`. The backend in `compiler/machine_backend.py` lowers the supported TAC subset into a machine-level instruction representation, computes live intervals and performs linear-scan register allocation with stack spills. It selects x86-64 System V instructions and emits GNU assembler syntax. GCC or Clang assembles and links the emitted code into a native executable.
 
 Current scope is intentionally bounded to signed scalar integer operations, assignments, branches, labels and returns. Function calls, globals, pointers, arrays, floating point, unsigned overflow semantics and full ABI support are rejected or remain unsupported. This is an educational native backend, not a complete ISO C compiler backend.
+
+
+## Stage 3.29 — Graph-coloured native backend and multi-function linking
+
+The native x86-64 backend now builds a conservative live-interval interference graph and colours it using four System V callee-saved general-purpose registers. Values that cannot be coloured are assigned stack spill slots below the saved-register area. Generated functions preserve the allocated callee-saved registers, maintain 16-byte call-site stack alignment, pass up to six scalar integer arguments in the System V argument registers, receive integer results in EAX, and can call other functions emitted in the same assembly module.
+
+Run the Stage 3.29 validation campaign:
+
+```bash
+python3 stage329_validate.py
+make native-codegen-329
+```
+
+This is a bounded educational backend: interference is approximated from conservative linear live intervals rather than full CFG liveness. Calls are direct and limited to six integer arguments and functions defined in the same TAC module. Stack-passed arguments, variadic calls, floating point, pointers, arrays, globals and full ISO C ABI semantics remain unsupported. GCC/Clang performs assembly and linking.

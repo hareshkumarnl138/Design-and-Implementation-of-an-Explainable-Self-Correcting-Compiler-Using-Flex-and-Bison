@@ -67,6 +67,8 @@ jobs:
         run: python stage327_validate.py --report artifacts/stage327/stage327-report.json
       - name: Run Stage 3.28 native code generation campaign
         run: python stage328_validate.py --report artifacts/stage328/stage328-report.json
+      - name: Run Stage 3.29 graph-colouring and multi-function native backend campaign
+        run: python stage329_validate.py --report artifacts/stage329/stage329-report.json
       - name: Upload Stage 3.9 through 3.25 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
