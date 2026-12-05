@@ -22,7 +22,7 @@ class NativeValidationTests(unittest.TestCase):
         )
         self.assertTrue(report.passed, [case.reason for case in report.cases])
         case = report.cases[0]
-        self.assertEqual(case.native.stdout, "factorial(5) = 120\\n")
+        self.assertEqual(case.native.stdout, "factorial(5) = 120\n")
         self.assertEqual(case.native.exit_code, 0)
         self.assertTrue(case.raw_matches_native)
         self.assertTrue(case.optimized_matches_native)
@@ -31,11 +31,11 @@ class NativeValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="native-main-args-") as directory:
             source = Path(directory) / "main_args.c"
             source.write_text(
-                '#include <stdio.h>\\n'
-                'int main(int flag) {\\n'
-                '    printf("flag=%d\\\\n", flag);\\n'
-                '    return flag;\\n'
-                '}\\n',
+                '#include <stdio.h>\n'
+                'int main(int flag) {\n'
+                '    printf("flag=%d\\n", flag);\n'
+                '    return flag;\n'
+                '}\n',
                 encoding="utf-8",
             )
             raw = compile_to_tac(str(source), DEFAULT_COMPILER)
@@ -47,7 +47,7 @@ class NativeValidationTests(unittest.TestCase):
             self.assertTrue(report.passed, [case.reason for case in report.cases])
             self.assertEqual(
                 [case.native.stdout for case in report.cases],
-                ["flag=0\\n", "flag=7\\n", "flag=42\\n"],
+                ["flag=0\n", "flag=7\n", "flag=42\n"],
             )
             self.assertEqual([case.native.exit_code for case in report.cases], [0, 7, 42])
 
