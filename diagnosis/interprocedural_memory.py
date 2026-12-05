@@ -11,12 +11,12 @@ from collections import defaultdict
 from diagnosis.memory_ssa import CALL, MEMORY_SYNTAX
 from compiler.tac_optimizer import ASSIGN, IDENT
 
-ADDRESS = re.compile(r"&\\s*([A-Za-z_]\\w*)")
-DEREF = re.compile(r"\\*\\s*([A-Za-z_]\\w*)")
-INDEX = re.compile(r"([A-Za-z_]\\w*)\\s*\\[")
-FUNCTION = re.compile(r"^function\\s+([A-Za-z_]\\w*)")
+ADDRESS = re.compile(r"&\s*([A-Za-z_]\w*)")
+DEREF = re.compile(r"\*\s*([A-Za-z_]\w*)")
+INDEX = re.compile(r"([A-Za-z_]\w*)\s*\[")
+FUNCTION = re.compile(r"^function\s+([A-Za-z_]\w*)")
 END = re.compile(r"^end function")
-GLOBAL = re.compile(r"^# declare \\w+\\s+([A-Za-z_]\\w*)")
+GLOBAL = re.compile(r"^# declare \w+\s+([A-Za-z_]\w*)")
 
 def _split_functions(tac):
     functions={}; current=None
@@ -124,8 +124,8 @@ def analyze_project_memory(files: dict[str,str], tac_by_file: dict[str,str]) -> 
             m=ASSIGN.match(line)
             if not m: continue
             target,rhs=m.groups()
-            if not re.fullmatch(r"t\\d+",target): continue
-            if not re.fullmatch(r"[\\w\\s.+*/%|^<>!=()-]+",rhs): continue
+            if not re.fullmatch(r"t\d+",target): continue
+            if not re.fullmatch(r"[\w\s.+*/%|^<>!=()-]+",rhs): continue
             if set(IDENT.findall(rhs)) & set(globals_by_name): continue
             if any(CALL.search(x) or MEMORY_SYNTAX.search(x) for x in item["lines"]): continue
             candidates.append({"function":key,"instruction":line,"instruction_index":i,
