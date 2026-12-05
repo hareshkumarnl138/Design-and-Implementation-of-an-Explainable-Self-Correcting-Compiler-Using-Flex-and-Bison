@@ -456,3 +456,20 @@ python3 stage316_validate.py
 The report is written to \`artifacts/stage316/stage316-report.json\`.
 
 This is a supported-subset analysis, not a complete C memory/linkage model. Pointer aliases, escaped addresses, arrays/aggregates, function pointers, indirect calls, concurrency, and complete \`extern\`/ABI semantics remain outside scope. Candidate repairs require human review; compiler acceptance is not proof of intended behaviour.
+
+
+## Stage 3.17 — Whole-program control-flow and side-effect analysis
+
+Stage 3.17 adds \`diagnosis/whole_program_semantics.py\` and \`POST /api/project/semantics\`. It builds conservative AST-level control-flow summaries for supplied translation units, propagates global reads and writes through project-local calls, classifies function side effects, detects recursive call-graph components, and reports advisory optimization opportunities for functions with no detected global effects.
+
+Run the deterministic campaign:
+
+\`\`\`bash
+make whole-program-semantics
+# Or:
+python3 stage317_validate.py
+\`\`\`
+
+The report is written to \`artifacts/stage317/stage317-report.json\`.
+
+No source or TAC optimization is automatically applied. The current analysis is limited to the supported C subset and does not prove purity in the presence of pointers, aliases, I/O, allocation, external calls, volatile/atomic state, signals, or concurrency. Recommendations require review and separate behavioral validation.
