@@ -353,3 +353,20 @@ python3 stage311_validate.py
 ```
 
 The campaign covers a small, explicit set of supported-C-subset faults. TAC text equivalence is a targeted regression check for these controlled repairs, not a proof of general semantic equivalence or a substitute for native differential testing.
+
+
+## Stage 3.12 — Intelligent repair ranking and confidence-based selection
+
+Stage 3.12 adds `diagnosis/repair_ranking.py`, which generates multiple conservative repair candidates from existing syntax-repair rules and compiler-derived undeclared-identifier suggestions. Each candidate receives an explainable heuristic score based on diagnostic evidence, repair-rule reliability, edit size, full compiler validation, and TAC generation. Candidates that fail compiler validation or TAC generation are ineligible.
+
+The top candidate is selected for recommendation only when it meets the configured confidence threshold (0.78) and exceeds the next eligible candidate by the required ranking margin (0.08). If candidates are tied or insufficiently separated, the original source is preserved and manual selection is required. Confidence scores are heuristic ranking scores, not calibrated probabilities or guarantees of semantic correctness.
+
+The Flask endpoint `POST /api/repair/ranked` returns candidate details, scores, validation outcomes, and the recommended source without silently changing the submitted source. Run the deterministic campaign with:
+
+```bash
+make repair-ranking
+# Or:
+python3 stage312_validate.py
+```
+
+The campaign covers a missing-semicolon repair, a uniquely suggested identifier typo, and an ambiguous identifier typo. Compiler acceptance and TAC generation are required gates; broader native differential equivalence remains a separate validation step.
