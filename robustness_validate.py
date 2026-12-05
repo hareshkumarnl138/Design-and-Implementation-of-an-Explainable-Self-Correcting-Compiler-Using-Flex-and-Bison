@@ -10,6 +10,18 @@ from compiler.robustness import generate_mutations, generate_stress_inputs, reco
 
 ROOT = Path(__file__).resolve().parent
 
+
+def resolve_parser_path(parser: Path) -> Path:
+    """Resolve the MinGW/MSYS2 .exe suffix when running on Windows."""
+    if parser.is_file():
+        return parser
+    if parser.suffix.lower() != ".exe":
+        windows_executable = parser.with_name(parser.name + ".exe")
+        if windows_executable.is_file():
+            return windows_executable
+    return parser
+
+
 def run_parser(parser: Path, case, timeout: float) -> dict:
     env = os.environ.copy()
     env.setdefault("ASAN_OPTIONS", "detect_leaks=1:halt_on_error=1")
@@ -76,8 +88,14 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.timeout <= 0:
         ap.error("--timeout must be positive")
+    args.parser = resolve_parser_path(args.parser)
     if not args.parser.is_file():
-        ap.error(f"parser executable not found: {args.parser}")
+        windows_hint = args.parser.with_name(args.parser.name + ".exe")
+        ap.error(
+            f"parser executable not found: {args.parser}. "
+            "Run 'make clean && make' from the repository root. "
+            f"On Windows, also check for: {windows_hint}"
+        )
     try:
         cases = load_corpus(args.corpus_dir)
         cases += generate_stress_inputs(args.seed, args.stress_cases)
