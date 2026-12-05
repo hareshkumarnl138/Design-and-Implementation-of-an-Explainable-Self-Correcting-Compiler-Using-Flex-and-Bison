@@ -14,6 +14,7 @@ from pathlib import Path
 
 from compiler.tac_optimizer import optimize_tac
 from compiler.tac_vm import compare_tac
+from compiler.native_validate import compare_native
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_COMPILER = ROOT / "compiler" / "build" / "parser"
@@ -78,9 +79,24 @@ def main(argv: list[str] | None = None) -> int:
         "--case", action="append", default=[],
         help="JSON array of main() arguments for one validation case; repeat for a test matrix",
     )
+    parser.add_argument(
+        "--native-validate", action="store_true",
+        help="compile the original C source natively and compare it with raw/optimized TAC",
+    )
+    parser.add_argument(
+        "--native-compiler", default="cc",
+        help="native C compiler executable (default: cc; GCC and Clang are supported)",
+    )
+    parser.add_argument(
+        "--native-timeout", type=float, default=5.0,
+        help="maximum seconds for each native program execution (default: 5)",
+    )
     args = parser.parse_args(argv)
-    if args.validate and args.optimization != 1:
-        print("differential validation requires -O1", file=sys.stderr)
+    if (args.validate or args.native_validate) and args.optimization != 1:
+        print("differential/native validation requires -O1", file=sys.stderr)
+        return 2
+    if args.native_timeout <= 0:
+        print("--native-timeout must be greater than zero", file=sys.stderr)
         return 2
 
     try:
@@ -127,6 +143,44 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 f"Differential validation PASSED ({report.comparisons} case(s)): "
                 "stdout and return values match.",
+                file=sys.stderr,
+            )
+        if args.native_validate:
+            import json
+            try:
+                validation_cases = [json.loads(case) for case in args.case] if args.case else [[]]
+                if any(not isinstance(case, list) for case in validation_cases):
+                    raise ValueError("each --case value must be a JSON array")
+            except (json.JSONDecodeError, ValueError) as exc:
+                print(f"native validation: invalid --case: {exc}", file=sys.stderr)
+                return 2
+            native_report = compare_native(
+                args.source, raw, optimized, target_abi=args.target_abi,
+                cases=validation_cases, native_compiler=args.native_compiler,
+                run_timeout=args.native_timeout,
+            )
+            if not native_report.passed:
+                print(
+                    f"Native validation FAILED ({native_report.comparisons} case(s)).",
+                    file=sys.stderr,
+                )
+                for index, case in enumerate(native_report.cases, 1):
+                    if not (case.raw_matches_native and case.optimized_matches_native):
+                        print(
+                            f"  Case {index}, main args={list(case.args)!r}: {case.reason}",
+                            file=sys.stderr,
+                        )
+                        if case.raw_vm is not None:
+                            print(f"  Raw TAC trace: {case.raw_vm.trace[-8:]!r}", file=sys.stderr)
+                        if case.optimized_vm is not None:
+                            print(
+                                f"  Optimized TAC trace: {case.optimized_vm.trace[-8:]!r}",
+                                file=sys.stderr,
+                            )
+                return 4
+            print(
+                f"Native validation PASSED ({native_report.comparisons} case(s)): "
+                "native C output/exit status match raw and optimized TAC.",
                 file=sys.stderr,
             )
         if args.blocks:
