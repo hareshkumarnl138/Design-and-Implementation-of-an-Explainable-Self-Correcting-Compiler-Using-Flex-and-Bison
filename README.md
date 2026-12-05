@@ -99,6 +99,12 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64
 # Use a specific native compiler and a test matrix
 python3 compiler_pipeline.py tests/fixtures/native_args.c -O1 --target-abi llp64 --native-validate --native-compiler gcc --case '[0]' --case '[1]' --case '[42]'
 
+# Reproducible randomized C-subset differential validation (20 generated programs)
+python3 randomized_validate.py --seed 7351 --cases 20 --target-abi llp64 --native-compiler gcc
+
+# Replay a failing/randomized campaign exactly using its seed
+python3 randomized_validate.py --seed 7351 --cases 50 --target-abi llp64 --native-compiler gcc
+
 # Run multiple main() argument cases (repeat --case; each value is a JSON array)
 python3 compiler_pipeline.py tests/fixtures/native_args.c -O1 --target-abi llp64 --validate --case '[0]' --case '[1]' --case '[42]'
 ```
@@ -279,3 +285,20 @@ python3 compiler_pipeline.py tests/fixtures/valid_basic.c -O1 --target-abi llp64
 ```
 
 Native validation executes compiled user code with the invoking user's permissions; it is not a security sandbox. Only use it with source code you trust. It does not prove equivalence for every possible input or for C features outside the TAC VM's supported subset.
+
+
+## Stage 3.7 — Automated test-case generation and randomized differential testing
+
+`compiler/randomized_testing.py` generates reproducible, bounded C-subset programs from a numeric seed. The current generator varies initial values, arithmetic parameters, moduli, conditional paths and loop form (`for`, `while`, and `do-while`). Generated cases initialize all values, keep loop bounds small, avoid zero divisors, and keep arithmetic within a safe range so comparisons do not intentionally rely on undefined signed overflow.
+
+For each generated program, the runner:
+1. Writes the generated C program to a temporary source file.
+2. Compiles it to raw TAC using the Flex/Bison compiler.
+3. Produces optimized TAC using `-O1`.
+4. Compiles the original C source with GCC/Clang.
+5. Compares native stdout/exit status against raw and optimized TAC VM execution.
+6. Reports each passing/failing case and prints the exact generated source for replay/debugging on failure.
+
+Run the campaign with `python3 randomized_validate.py --seed 7351 --cases 20 --target-abi llp64 --native-compiler gcc`. Reuse the same seed and case count to reproduce a campaign. CI runs a fixed 12-program seed on every push and pull request.
+
+This is randomized testing over the compiler's supported scalar/control-flow subset, not unrestricted C fuzzing or a proof of equivalence. Unsupported TAC fails closed. Generated programs are designed to avoid undefined behavior; the tool should not be treated as a general-purpose sandbox for arbitrary source code.
