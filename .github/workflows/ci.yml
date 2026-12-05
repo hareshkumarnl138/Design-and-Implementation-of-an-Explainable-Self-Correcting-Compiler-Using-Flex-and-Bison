@@ -43,7 +43,9 @@ jobs:
         run: python stage315_validate.py --report artifacts/stage315/stage315-report.json
       - name: Run Stage 3.16 interprocedural global data-flow campaign
         run: python stage316_validate.py --report artifacts/stage316/stage316-report.json
-      - name: Upload Stage 3.9 through 3.16 test artifacts
+      - name: Run Stage 3.17 whole-program semantic campaign
+        run: python stage317_validate.py --report artifacts/stage317/stage317-report.json
+      - name: Upload Stage 3.9 through 3.17 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
