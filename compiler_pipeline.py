@@ -60,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.set_defaults(optimization=0)
     parser.add_argument("--compiler", type=Path, default=DEFAULT_COMPILER,
                         help="path to the compiled Flex/Bison parser")
+    parser.add_argument(
+        "--target-abi", choices=("lp64", "llp64"), default="lp64",
+        help="C data model: lp64 (Unix-like 64-bit) or llp64 (Windows 64-bit)",
+    )
     parser.add_argument("--blocks", action="store_true",
                         help="print basic blocks and CFG successors (with -O1)")
     parser.add_argument("--report", action="store_true",
@@ -75,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
                       file=sys.stderr)
             return 0
 
-        optimized, blocks = optimize_tac(raw)
+        optimized, blocks = optimize_tac(raw, target_abi=args.target_abi)
         sys.stdout.write(optimized)
         if args.blocks:
             print("\nBasic blocks and CFG successors:", file=sys.stderr)
