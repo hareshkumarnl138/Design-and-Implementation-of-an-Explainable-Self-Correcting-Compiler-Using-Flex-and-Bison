@@ -192,3 +192,8 @@ Scope: profile counters are supplied by the caller; no native executable instrum
 ## Stage 3.27 — Native profile instrumentation, hardware counters, optimization cost models and benchmark-driven code generation
 
 Added `diagnosis/stage327_native_pgo.py` with a GCC native profile-generation/use cycle (`-fprofile-generate`, workload execution, `-fprofile-use`), optional Linux `perf stat` hardware event collection, and repeated native runtime comparisons for compiler optimization levels O0/O1/O2/O3. A simple measured-cost model selects the candidate with the lowest median runtime. Added native tests, a CI campaign and `make native-profile-327`. The stage benchmarks existing native compiler optimization modes; custom TAC-to-machine-code generation is not yet implemented. Hardware counters are best-effort and can be unavailable due to platform permissions. Run only trusted native C programs.
+
+
+## Stage 3.28 — Machine-level IR, register allocation, instruction selection and native code generation
+
+Added `compiler/machine_backend.py` to lower a bounded TAC subset into machine IR, compute live intervals, allocate two x86-64 caller-saved registers with stack spills, select integer instructions, and emit GNU x86-64 System V assembly. Added native executable validation, unit tests, CI campaign and `make native-codegen-328`. Scope is signed scalar integer operations, simple branches and returns. Calls, globals, pointers/arrays, floating point, unsigned semantics and complete ABI support remain future work.

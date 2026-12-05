@@ -580,3 +580,10 @@ make native-profile-327
 The `diagnosis/stage327_native_pgo.py` module exposes `collect_native_profile` and `benchmark_native_cost_model`. The first compiles trusted C with GCC `-fprofile-generate`, executes the supplied workload, verifies that profile data was produced, then compiles a second binary with `-fprofile-use` and `-fprofile-correction`. The second compiles selectable `-O0`, `-O1`, `-O2`, and `-O3` candidates, warms them up, measures repeated native process runtimes, and selects the lowest median runtime. Optional Linux `perf stat` collection requests cycles, instructions, branches, branch misses and cache events; permission or host restrictions are reported as unavailable rather than treated as a failure.
 
 This is native compiler PGO and benchmark-driven compiler-flag selection, not custom machine-code generation from the project's TAC. The GCC profile data is consumed by the PGO build, but function-level counter extraction is not yet surfaced in the report. Benchmarks are workload/machine-specific and short runs can be dominated by process startup. Native programs run with the current user's permissions; only benchmark trusted source.
+
+
+## Stage 3.28 — Machine-level IR, register allocation and native code generation
+
+Run the deterministic native backend campaign with `make native-codegen-328`. The backend in `compiler/machine_backend.py` lowers the supported TAC subset into a machine-level instruction representation, computes live intervals and performs linear-scan register allocation with stack spills. It selects x86-64 System V instructions and emits GNU assembler syntax. GCC or Clang assembles and links the emitted code into a native executable.
+
+Current scope is intentionally bounded to signed scalar integer operations, assignments, branches, labels and returns. Function calls, globals, pointers, arrays, floating point, unsigned overflow semantics and full ABI support are rejected or remain unsupported. This is an educational native backend, not a complete ISO C compiler backend.
