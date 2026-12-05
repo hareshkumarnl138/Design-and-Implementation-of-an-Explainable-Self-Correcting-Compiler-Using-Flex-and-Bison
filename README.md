@@ -302,3 +302,20 @@ For each generated program, the runner:
 Run the campaign with `python3 randomized_validate.py --seed 7351 --cases 20 --target-abi llp64 --native-compiler gcc`. Reuse the same seed and case count to reproduce a campaign. CI runs a fixed 12-program seed on every push and pull request.
 
 This is randomized testing over the compiler's supported scalar/control-flow subset, not unrestricted C fuzzing or a proof of equivalence. Unsupported TAC fails closed. Generated programs are designed to avoid undefined behavior; the tool should not be treated as a general-purpose sandbox for arbitrary source code.
+
+
+## Stage 3.9 — Compiler robustness and mutation testing
+
+Run the deterministic stress, mutation, parser-recovery and regression-corpus campaign:
+
+```bash
+make robustness
+```
+
+Run the C compiler under AddressSanitizer and UndefinedBehaviorSanitizer:
+
+```bash
+make sanitizer-test
+```
+
+The harness checks deeply nested expressions, high declaration counts, long identifiers, multiple function definitions, syntax/lexical mutations, and recovery after multiple statement errors. Permanent regression inputs and their expected outcomes are listed in `tests/regression_corpus/manifest.json`. A failed run stores the exact generated C input and JSON metadata (including seed and replay command) in `artifacts/stage39-failures/`. The sanitizer target instruments the compiler executable, not generated C programs; parser and lexer inputs are provided to that instrumented process. This is compiler memory-safety testing, not a security sandbox.
