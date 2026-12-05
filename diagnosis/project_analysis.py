@@ -20,7 +20,7 @@ from diagnosis.repair import ROOT, resolve_parser_path
 
 MAX_PROJECT_FILES = 32
 MAX_FILE_CHARS = 100_000
-SOURCE_SUFFIXES = {".c"}
+SOURCE_SUFFIXES = {".c", ".h"}
 BUILTIN_EXTERNALS = {
     "printf", "scanf", "puts", "putchar", "getchar", "malloc", "calloc",
     "realloc", "free", "strlen", "strcmp", "strcpy", "memcpy", "exit",
@@ -275,7 +275,7 @@ def analyze_project(files: dict[str, str], *, timeout: float = 10.0) -> dict:
         "issues": result_issues,
         "limitations": [
             "The compiler grammar currently supports function definitions, not full C prototypes.",
-            "Only supplied .c files are parsed; quoted include dependencies are indexed but headers are not parsed.",
+            "Only supplied .c files are parsed; supplied .h files are used for quoted-include dependency indexing, not parsed as translation units.",
             "Project-wide call resolution is limited to definitions present in the submitted project.",
             "Function argument-count checks are exact; complete C type, linkage, macro and ABI analysis is not implemented.",
         ],
