@@ -57,7 +57,9 @@ jobs:
         run: python stage322_validate.py --report artifacts/stage322/stage322-report.json
       - name: Run Stage 3.23 interprocedural Memory SSA and points-to campaign
         run: python stage323_validate.py --report artifacts/stage323/stage323-report.json
-      - name: Upload Stage 3.9 through 3.23 test artifacts
+      - name: Run Stage 3.24 optimization campaign
+        run: python stage324_validate.py --report artifacts/stage324/stage324-report.json
+      - name: Upload Stage 3.9 through 3.24 test artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:

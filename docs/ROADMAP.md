@@ -175,3 +175,8 @@ Added a conservative alias classifier and an executable TAC LICM pass. The pass 
 ## Stage 3.23 — Interprocedural memory and alias-aware motion screening
 
 Added interprocedural global effect propagation, bounded address-escape/indirection tracking, per-function Memory SSA events with imported unique-callee effects, conservative unknown-call clobbers, and advisory memory-dependence-aware global code-motion candidates. Added `POST /api/project/interprocedural-memory`, deterministic validation, tests, Make target and CI campaign. No code motion is applied in this stage; candidates are reported for review and later transformation work.
+
+
+## Stage 3.24 — sparse conditional constant propagation, memory-aware GVN, PRE and verified cross-block motion
+
+Added bounded executable-edge SCCP, memory-epoch GVN, advisory PRE join candidates and differential checking for the existing conservative LICM transform. Added `POST /api/project/advanced-optimization`, unit tests, `make advanced-optimization-324` and a CI campaign. Source files are not rewritten. Limitations include scalar TAC scope, advisory PRE and bounded differential checks rather than a universal proof.

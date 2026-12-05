@@ -540,3 +540,10 @@ The deterministic campaign and unit tests compare raw and transformed TAC using 
 Added `diagnosis/interprocedural_memory.py` to combine supplied translation-unit TAC with a project-wide function index. It propagates direct global read/write effects through unique project-local calls, records address escapes and syntactically visible indirect targets, creates per-function memory-version chains with call-effect imports, and treats unresolved/external calls as unknown memory clobbers. It reports pure scalar global-code-motion candidates only when no indexed global dependency or indirect/call effect is present. Candidates are advisory proof obligations; no TAC or source rewrite is performed.
 
 Added `POST /api/project/interprocedural-memory`, unit tests, `stage323_validate.py`, a Make target and CI campaign. This is a bounded points-to approximation, not a complete pointer solver. Arbitrary pointer assignments/arithmetic, heap and aggregate objects, function pointers, volatile/atomic state, concurrency and external I/O remain incomplete. Per-function memory versions are not a linker-level unified memory graph; differential checks do not prove equivalence for all C programs.
+
+
+## Stage 3.24 — SCCP, memory-aware GVN, PRE and verified cross-block motion
+
+Added `diagnosis/stage324_optimization.py`: a bounded executable-edge SCCP solver, memory-epoch-scoped block-local GVN, advisory PRE candidates, and a raw-versus-LICM TAC VM verification wrapper. Added `POST /api/project/advanced-optimization`, `make advanced-optimization-324`, tests and a deterministic CI campaign. The endpoint never modifies submitted source.
+
+Run `make advanced-optimization-324`. SCCP covers a bounded scalar TAC subset; GVN invalidates on calls and indirect-memory syntax. PRE remains advisory pending edge splitting and dominance proofs. Motion validation reuses the conservative LICM pass and only checks bounded TAC VM cases—not all C executions. Full ISO C, complete pointer/heap aliasing, volatile/atomic and concurrency are not modelled.
