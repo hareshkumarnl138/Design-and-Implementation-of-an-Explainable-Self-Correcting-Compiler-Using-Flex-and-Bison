@@ -27,6 +27,7 @@ from diagnosis.whole_program_semantics import analyze_whole_program_semantics
 from diagnosis.program_slicing import analyze_program_slices
 from diagnosis.ssa_analysis import analyze_source_ssa
 from diagnosis.advanced_optimization import analyze_advanced_project
+from diagnosis.memory_ssa import build_memory_ssa, analyze_memory_dependence
 
 app = Flask(__name__)
 MAX_SOURCE_CHARS = 100_000
@@ -167,6 +168,28 @@ def api_project_optimization():
         return jsonify({"error": str(exc)}), 400
     return jsonify(result)
 
+
+
+@app.post("/api/project/memory-ssa")
+def api_project_memory_ssa():
+    files, error = read_project_files()
+    if error: return error
+    from diagnosis.repair import resolve_parser_path
+    parser = resolve_parser_path()
+    results = {}
+    try:
+        for path, source in sorted(files.items()):
+            if not path.lower().endswith(".c"): continue
+            run = subprocess.run([str(parser.resolve()), "--tac", "-"], input=source,
+                text=True, capture_output=True, cwd=ROOT, timeout=10.0, check=False)
+            if run.returncode:
+                results[path] = {"ok": False, "diagnostic": run.stderr.strip() or run.stdout.strip()}
+            else:
+                results[path] = {"ok": True, **analyze_memory_dependence(run.stdout)}
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"ok": all(v.get("ok", False) for v in results.values()),
+                    "files": results, "automatic_source_changes_applied": False})
 
 @app.post("/api/diagnose")
 def api_diagnose():

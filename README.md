@@ -517,3 +517,12 @@ python -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
 The `POST /api/project/optimization` endpoint accepts the same project-file JSON payload used by other project endpoints. No source or TAC is modified. The proof scope is structural and bounded: no code motion is performed, and the system does not claim complete C memory SSA, pointer alias analysis, or formal observational equivalence for arbitrary programs.
+
+
+## Stage 3.21 — Memory SSA and alias-aware dependence analysis
+
+Added `diagnosis/memory_ssa.py` to create per-function version chains for explicitly declared file-scope scalar objects, record memory definitions and uses, and emit memory def-use dependence edges. Calls and pointer/indirect-memory syntax create conservative unknown-memory clobbers. The analysis explicitly reports that complete alias analysis is not implemented and never modifies source or TAC.
+
+The new `POST /api/project/memory-ssa` endpoint accepts the standard project `files` payload and returns per-translation-unit Memory SSA reports. Run `make memory-ssa` or `python stage321_validate.py`; the deterministic report is written to `artifacts/stage321/stage321-report.json`.
+
+This is a bounded scalar-global memory model, not full ISO C Memory SSA: pointer aliasing, heap objects, aggregates, concurrency, volatile/atomic operations, and external side effects require further modelling. Unknown calls and indirect-memory syntax are treated as clobbers rather than assumed safe.

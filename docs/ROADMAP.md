@@ -158,3 +158,10 @@ Added `diagnosis/advanced_optimization.py` to combine per-translation-unit CFG/S
 Added `POST /api/project/optimization`, `stage320_validate.py`, `tests/test_advanced_optimization.py`, and `make advanced-optimization`. The CI campaign checks loop detection, candidate eligibility, call rejection, and the no-automatic-code-motion safety invariant.
 
 This stage does not move instructions or claim a machine-checked proof of full C equivalence. SSA remains per translation unit; interprocedural relationships are represented by call/global-effect summaries. Pointer/heap/aggregate aliasing, complete memory SSA, external effects, volatile/atomic state, and full C undefined-behaviour reasoning remain unsupported. The verification certificates are bounded structural proof obligations, supplemented by regression testing, not a theorem covering all inputs.
+
+
+## Stage 3.21 — Memory SSA and alias-aware dependence analysis
+
+Introduced conservative per-function Memory SSA version chains for explicitly declared file-scope scalar objects, memory def-use edges, and unknown-memory clobbers for calls or indirect-memory syntax. Added `POST /api/project/memory-ssa`, `stage321_validate.py`, `tests/test_memory_ssa.py`, and `make memory-ssa`. The campaign verifies object indexing, version advancement, read-after-write dependence, unknown-call clobbering, and the explicit conservative-model boundary. No optimization or source mutation is performed.
+
+Limitations: this does not implement full pointer/heap/aggregate alias analysis or complete ISO C memory semantics. Unknown effects are conservatively represented as clobbers; concurrent, volatile/atomic and external runtime effects remain outside the model.
