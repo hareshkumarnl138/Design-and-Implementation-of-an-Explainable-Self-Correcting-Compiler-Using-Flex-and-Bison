@@ -80,6 +80,12 @@ def locate_bug(stage: str, signature: str) -> str:
     if stage == "tac_generation":
         return "intermediate_code_generation"
     if signature.startswith("rejected:"):
+        if "LEX" in signature:
+            return "lexical_analysis"
+        if "SYN" in signature:
+            return "syntax_analysis"
+        if "SEM" in signature:
+            return "semantic_analysis"
         return "grammar_or_semantic_acceptance"
     return "unclassified"
 
