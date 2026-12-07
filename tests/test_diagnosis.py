@@ -74,7 +74,7 @@ class DiagnosisTests(unittest.TestCase):
         self.assertIn("missing", data["source"])
         self.assertFalse(data["candidate_rejected"])
         self.assertFalse(data["validation"]["valid"])
-        self.assertIn("Semantic errors remain", data["message"])
+        self.assertIn("Semantic errors remain", data["note"])
 
     def test_repair_proposes_unique_undeclared_identifier_typo(self):
         source = "int main(void) { int total = 1; return totla; }"
