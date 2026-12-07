@@ -64,15 +64,17 @@ class DiagnosisTests(unittest.TestCase):
         self.assertTrue(data["validation"]["valid"])
         self.assertIn("return 0;", data["source"])
 
-    def test_api_rejects_repair_with_semantic_error(self):
+    def test_api_applies_syntax_repair_but_preserves_semantic_error(self):
         source = "int main(void) {\n missing = 5\n return 0;\n}\n"
         response = self.client.post("/api/repair", json={"source": source})
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
-        self.assertFalse(data["changed"])
-        self.assertTrue(data["candidate_rejected"])
-        self.assertEqual(data["source"], source)
+        self.assertTrue(data["changed"])
+        self.assertIn("missing = 5;", data["source"])
+        self.assertIn("missing", data["source"])
+        self.assertFalse(data["candidate_rejected"])
         self.assertFalse(data["validation"]["valid"])
+        self.assertIn("Semantic errors remain", data["message"])
 
     def test_repair_proposes_unique_undeclared_identifier_typo(self):
         source = "int main(void) { int total = 1; return totla; }"
