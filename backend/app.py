@@ -498,7 +498,7 @@ def api_repair():
 
     candidate, repairs = repair_source(source)
     validation = validate_source(candidate)
-    diagnostic_codes = re.findall(r"error\\[([A-Z]+\\d+)\\]", validation.get("stderr", ""))
+    diagnostic_codes = re.findall(r"error\[([A-Z]+\d+)\]", validation.get("stderr", ""))
     semantic_only_failure = (
         validation["available"]
         and not validation["valid"]
