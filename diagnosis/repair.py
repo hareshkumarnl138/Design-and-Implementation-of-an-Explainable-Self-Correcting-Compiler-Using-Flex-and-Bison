@@ -130,6 +130,48 @@ def repair_source(source: str) -> tuple[str, list[Repair]]:
         else:
             output.append(original)
 
+    # Repair a missing closing brace immediately before else when the nearest
+    # preceding if statement has an unmatched braced body.
+    for index, line in enumerate(list(output)):
+        if not re.match(r"^\s*else\b", line):
+            continue
+        if_index = next((i for i in range(index - 1, -1, -1)
+                         if re.match(r"^\s*if\s*\(", output[i])), None)
+        if if_index is None:
+            continue
+        depth = 0
+        for prior in output[if_index:index]:
+            depth += prior.count("{") - prior.count("}")
+        if depth == 1:
+            indent = re.match(r"^\s*", line).group(0)
+            output.insert(index, indent + "}\n")
+            repairs.append(Repair(
+                "FIX004", index + 1, "", "}",
+                "Inserted the missing closing brace before else to terminate the if block."
+            ))
+
+    # For a scalar variable passed to scanf with a numeric conversion, pass
+    # its address. Restrict this rule to declared scalar identifiers.
+    declared_scalars = set(re.findall(
+        r"\b(?:int|float|double|char)\s+([A-Za-z_]\w*)", "".join(output)
+    ))
+    for index, line in enumerate(list(output)):
+        match = re.search(
+            r'(\bscanf\s*\(\s*"((?:\\.|[^"\\])*)"\s*,\s*)([A-Za-z_]\w*)(\s*\))',
+            line,
+        )
+        if not match or match.group(3) not in declared_scalars:
+            continue
+        if not re.search(r"%(?:[-+ #0]*\d*(?:\.\d+)?[hlL]?)?[diuoxXfFeEgGaA]", match.group(2)):
+            continue
+        name = match.group(3)
+        fixed = line[:match.start(3)] + "&" + name + line[match.end(3):]
+        output[index] = fixed
+        repairs.append(Repair(
+            "FIX005", index + 1, line.rstrip("\n"), fixed.rstrip("\n"),
+            "Passed the address of a declared scalar variable to scanf."
+        ))
+
     candidate = "".join(output)
 
     # A missing closing brace is a safe candidate only when the heuristic

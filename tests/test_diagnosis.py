@@ -242,5 +242,62 @@ class DiagnosisTests(unittest.TestCase):
         self.assertIn('printf("hello");', data["proposed_source"])
 
 
+    def test_repairs_missing_if_brace_semicolons_and_scanf_address(self):
+        source = """#include <stdio.h>
+
+int main()
+{
+    int a = 10
+    int b = 20;
+    int sum;
+    scanf("%d", a);
+    if (sum > 20)
+    {
+        printf("greater");
+    else
+        printf("less");
+    for (int i = 0; i < 5; i++)
+    {
+        printf("%d", i)
+    }
+    int result = unknown_variable + sum;
+    return 0
+}
+"""
+        candidate, repairs = repair_source(source)
+        self.assertIn("int a = 10;", candidate)
+        self.assertIn('scanf("%d", &a);', candidate)
+        self.assertIn('        printf("greater");\n    else', candidate)
+        self.assertIn('printf("%d", i);', candidate)
+        self.assertIn("return 0;", candidate)
+        self.assertIn("unknown_variable", candidate)
+        self.assertTrue({"FIX001", "FIX004", "FIX005"}.issubset(
+            {item.rule for item in repairs}
+        ))
+
+    def test_api_preserves_source_when_sample_has_unresolved_identifier(self):
+        source = """int main(void) {
+    int a = 10
+    if (a > 0)
+    {
+        printf("greater");
+    else
+        printf("less");
+    int result = unknown_variable + a;
+    return 0
+}
+"""
+        response = self.client.post("/api/repair", json={"source": source})
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()
+        self.assertFalse(data["changed"])
+        self.assertEqual(data["source"], source)
+        self.assertTrue(data["candidate_rejected"])
+        self.assertIn("int a = 10;", data["proposed_source"])
+        self.assertIn("    }\n    else", data["proposed_source"])
+        self.assertTrue(any(item["rule"] == "FIX004" for item in data["repairs"]))
+        self.assertIn("unknown_variable", data["proposed_source"])
+
+
 if __name__ == "__main__":
     unittest.main()
