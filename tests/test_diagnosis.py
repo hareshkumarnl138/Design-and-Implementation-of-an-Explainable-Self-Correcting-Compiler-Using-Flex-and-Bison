@@ -235,11 +235,12 @@ class DiagnosisTests(unittest.TestCase):
         response = self.client.post("/api/repair", json={"source": source})
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
-        self.assertFalse(data["changed"])
-        self.assertEqual(data["source"], source)
-        self.assertTrue(data["candidate_rejected"])
+        self.assertTrue(data["changed"])
+        self.assertIn('printf("hello");', data["source"])
+        self.assertFalse(data["candidate_rejected"])
+        self.assertFalse(data["validation"]["valid"])
+        self.assertIn("unknown_variable", data["source"])
         self.assertTrue(any(item["rule"] == "FIX001" for item in data["repairs"]))
-        self.assertIn('printf("hello");', data["proposed_source"])
 
 
     def test_repairs_missing_if_brace_semicolons_and_scanf_address(self):
@@ -290,13 +291,13 @@ int main()
         response = self.client.post("/api/repair", json={"source": source})
         self.assertEqual(response.status_code, 200)
         data = response.get_json()
-        self.assertFalse(data["changed"])
-        self.assertEqual(data["source"], source)
-        self.assertTrue(data["candidate_rejected"])
-        self.assertIn("int a = 10;", data["proposed_source"])
-        self.assertIn("    }\n    else", data["proposed_source"])
+        self.assertTrue(data["changed"])
+        self.assertIn("int a = 10;", data["source"])
+        self.assertIn("    }\n    else", data["source"])
+        self.assertFalse(data["candidate_rejected"])
+        self.assertFalse(data["validation"]["valid"])
         self.assertTrue(any(item["rule"] == "FIX004" for item in data["repairs"]))
-        self.assertIn("unknown_variable", data["proposed_source"])
+        self.assertIn("unknown_variable", data["source"])
 
 
 if __name__ == "__main__":
