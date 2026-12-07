@@ -543,7 +543,8 @@ def api_repair():
     return jsonify({
         "source": corrected,
         "changed": accepted,
-        "repairs": [item.to_dict() for item in repairs] if accepted else [],
+        "repairs": [item.to_dict() for item in repairs],
+        "proposed_source": candidate,
         "candidate_rejected": candidate != source and not accepted,
         "findings_after_repair": findings,
         "semantic_choices": semantic_choices,

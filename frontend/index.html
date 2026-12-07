@@ -38,7 +38,13 @@ async function callApi(path){
     if(data.validation.stderr){const detail=document.createElement("pre");detail.textContent=data.validation.stderr;validation.append(detail);}
     results.append(validation);
    }
-   data.repairs.forEach(item=>{const card=document.createElement("article");card.className="finding success";card.textContent="Line "+item.line+": "+item.explanation+" ("+item.before.trim()+" → "+item.after.trim()+")";results.append(card);});
+   data.repairs.forEach(item=>{const card=document.createElement("article");card.className="finding "+(data.changed?"success":"warning");card.textContent=(data.changed?"Applied repair":"Proposed (not applied)")+" · Line "+item.line+": "+item.explanation+" ("+item.before.trim()+" → "+item.after.trim()+")";results.append(card);});
+   if(data.candidate_rejected && data.proposed_source && data.repairs.length){
+    const preview=document.createElement("article");preview.className="finding warning";
+    const heading=document.createElement("strong");heading.textContent="Proposed source preview — not applied";
+    const detail=document.createElement("p");detail.textContent="The edits below did not pass full compiler validation. The original source remains unchanged. Resolve the remaining diagnostics, then validate again.";
+    const code=document.createElement("pre");code.textContent=data.proposed_source;preview.append(heading,detail,code);results.append(preview);
+   }
    renderFindings(data.findings_after_repair);
    // Render ambiguous choices in a dedicated panel for clear visibility.
    (data.semantic_choices||[]).forEach(choice=>{

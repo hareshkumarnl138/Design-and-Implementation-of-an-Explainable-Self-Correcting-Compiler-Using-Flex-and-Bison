@@ -89,7 +89,8 @@ def repair_source(source: str) -> tuple[str, list[Repair]]:
     statement = re.compile(
         r"^\s*(?:return(?:\s+[^;{}]+)?|break|continue|"
         r"(?:int|float|double|char)\s+[A-Za-z_]\w*(?:\s*=.*)?|"
-        r"[A-Za-z_]\w*\s*=\s*[^=].*)\s*$"
+        r"[A-Za-z_]\w*\s*=\s*[^=].*|"
+        r"[A-Za-z_]\w*\s*\([^;{}]*\))\s*$"
     )
     in_block_comment = False
     for number, original in enumerate(lines, start=1):
