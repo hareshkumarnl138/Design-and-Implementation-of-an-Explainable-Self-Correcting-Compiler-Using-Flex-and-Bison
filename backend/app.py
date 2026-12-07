@@ -498,19 +498,37 @@ def api_repair():
 
     candidate, repairs = repair_source(source)
     validation = validate_source(candidate)
-    accepted = candidate != source and bool(repairs) and validation["available"] and validation["valid"]
+    diagnostic_codes = re.findall(r"error\\[([A-Z]+\\d+)\\]", validation.get("stderr", ""))
+    semantic_only_failure = (
+        validation["available"]
+        and not validation["valid"]
+        and bool(diagnostic_codes)
+        and all(code in {"SEM001", "SEM002"} for code in diagnostic_codes)
+    )
+    # Apply syntax-level edits when parsing succeeds and only semantic
+    # diagnostics remain. Never guess or silently rename an identifier.
+    accepted = (
+        candidate != source and bool(repairs) and validation["available"]
+        and (validation["valid"] or semantic_only_failure)
+    )
     corrected = candidate if accepted else source
     findings = [item.to_dict() for item in diagnose(corrected)]
     if validation["available"]:
         findings.extend(item.to_dict() for item in compiler_findings(corrected, validation["stderr"]))
 
-    if candidate != source and not accepted:
+    if accepted and validation["valid"]:
+        note = "The proposed repair passed lexical, syntax, and initial semantic validation."
+    elif accepted:
+        note = (
+            "Syntax repairs were applied and accepted by the parser. "
+            "Semantic errors remain; review the diagnostics below. "
+            "No undeclared identifier was guessed or renamed."
+        )
+    elif candidate != source:
         note = (
             "The proposed edit was rejected because the compiler did not validate it. "
             "The original source was preserved."
         )
-    elif accepted:
-        note = "The proposed repair passed lexical, syntax, and initial semantic validation."
     elif not validation["available"]:
         note = "Compiler validation is unavailable. No automatic edit was applied."
     else:
