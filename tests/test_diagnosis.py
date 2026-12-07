@@ -225,13 +225,13 @@ class DiagnosisTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
 
     def test_function_call_statement_missing_semicolon_is_proposed(self):
-        source = 'int main(void) {\\n    printf("hello");\\n    return 0;\\n}\\n'
+        source = 'int main(void) {\n    printf("hello");\n    return 0;\n}\n'
         fixed, repairs = repair_source(source.replace('printf("hello");', 'printf("hello")'))
         self.assertIn('printf("hello");', fixed)
         self.assertTrue(any(item.rule == "FIX001" for item in repairs))
 
     def test_api_shows_unapplied_syntax_repairs_when_semantic_error_remains(self):
-        source = 'int main(void) {\\n    printf("hello")\\n    int result = unknown_variable;\\n    return 0;\\n}\\n'
+        source = 'int main(void) {\n    printf("hello")\n    int result = unknown_variable;\n    return 0;\n}\n'
         response = self.client.post("/api/repair", json={"source": source})
         self.assertEqual(response.status_code, 200)
         data = response.get_json()

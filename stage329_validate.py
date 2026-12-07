@@ -1,4 +1,4 @@
-import argparse,json,shutil,subprocess,tempfile
+import argparse,json,os,shutil,subprocess,tempfile
 from pathlib import Path
 from compiler.machine_backend import lower_tac_to_mir,allocate_registers,emit_x86_64,CodegenError
 
@@ -16,12 +16,17 @@ def run_campaign():
     try: lower_tac_to_mir("function main:\nt = call missing, 0\nreturn t\nend function main")
     except CodegenError: checks["unresolved function rejected"]=True
     compiler=shutil.which("gcc") or shutil.which("cc")
-    if compiler:
+    skipped=[]
+    if os.name == "nt":
+        skipped.append("native executable link/run: x86-64 System V assembly requires a POSIX System V host")
+    else:
+        checks["native multi-function executable returns 42"]=False
+    if compiler and os.name != "nt":
         with tempfile.TemporaryDirectory() as d:
             s=Path(d)/"out.s";e=Path(d)/"out";s.write_text(asm)
             p=subprocess.run([compiler,str(s),"-o",str(e)],capture_output=True,text=True)
             if p.returncode==0: checks["native multi-function executable returns 42"]=subprocess.run([str(e)]).returncode==42
-    return {"stage":"3.29","checks":checks,"passed":sum(checks.values()),"total":len(checks),"passed_campaign":all(checks.values()),"target":"x86-64 System V, signed 32-bit scalar integer functions","limitations":["Graph construction uses conservative linear live intervals rather than full CFG liveness; it is educational graph colouring, not production register allocation.","Calls support at most six integer arguments, direct functions defined in the same TAC module, and integer return values.","Stack arguments, variadic calls, recursion-specific optimizations, floating point, pointers, arrays, globals, exceptions and complete C ABI semantics are unsupported.","Native assembly is assembled and linked by GCC/Clang; the backend does not emit object files directly."]}
+    return {"stage":"3.29","checks":checks,"passed":sum(checks.values()),"total":len(checks),"passed_campaign":all(checks.values()),"skipped_checks":skipped,"target":"x86-64 System V, signed 32-bit scalar integer functions","limitations":["Graph construction uses conservative linear live intervals rather than full CFG liveness; it is educational graph colouring, not production register allocation.","Calls support at most six integer arguments, direct functions defined in the same TAC module, and integer return values.","Stack arguments, variadic calls, recursion-specific optimizations, floating point, pointers, arrays, globals, exceptions and complete C ABI semantics are unsupported.","Native assembly is assembled and linked by GCC/Clang; the backend does not emit object files directly."]}
 def main(argv=None):
     p=argparse.ArgumentParser();p.add_argument("--report",type=Path,default=Path("artifacts/stage329/stage329-report.json"));x=p.parse_args(argv)
     r=run_campaign();x.report.parent.mkdir(parents=True,exist_ok=True);x.report.write_text(json.dumps(r,indent=2)+"\n")

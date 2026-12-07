@@ -1,4 +1,4 @@
-import shutil,tempfile,subprocess,unittest
+import os,shutil,tempfile,subprocess,unittest
 from pathlib import Path
 from compiler.machine_backend import lower_tac_to_mir,allocate_registers,emit_x86_64,CodegenError
 
@@ -25,6 +25,7 @@ class Stage329Tests(unittest.TestCase):
     def test_argument_count_rejected(self):
         with self.assertRaises(CodegenError):
             lower_tac_to_mir("function f:\n# parameter int x\nreturn x\nend function f\nfunction main:\nt = call f, 0\nreturn t\nend function main")
+    @unittest.skipIf(os.name == "nt", "Stage 3.29 emits the x86-64 System V ABI; native linking test requires a POSIX host")
     @unittest.skipUnless(shutil.which("gcc") or shutil.which("cc"),"native compiler unavailable")
     def test_multi_function_native_link_and_call(self):
         t="function add_one:\n# parameter int x\ny = x + 1\nreturn y\nend function add_one\nfunction twice:\n# parameter int x\nparam x\nt = call add_one, 1\nu = t + t\nreturn u\nend function twice\nfunction main:\nparam 20\nt = call twice, 1\nreturn t\nend function main"

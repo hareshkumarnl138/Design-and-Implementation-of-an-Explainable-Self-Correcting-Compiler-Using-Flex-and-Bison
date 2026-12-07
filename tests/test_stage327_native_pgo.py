@@ -1,4 +1,4 @@
-import shutil,tempfile,unittest
+import os,shutil,tempfile,unittest
 from pathlib import Path
 from diagnosis.stage327_native_pgo import collect_native_profile,benchmark_native_cost_model,NativeProfileError
 @unittest.skipUnless(shutil.which("gcc") or shutil.which("cc"),"native C compiler unavailable")
@@ -7,6 +7,7 @@ class Stage327NativeTests(unittest.TestCase):
   self.tmp=tempfile.TemporaryDirectory();self.source=Path(self.tmp.name)/"sample.c"
   self.source.write_text("#include <stdio.h>\nstatic int work(int n){int s=0;for(int i=0;i<n;i++)s+=i;return s;}\nint main(void){printf(\"%d\\n\",work(1000));return 0;}\n")
  def tearDown(self):self.tmp.cleanup()
+ @unittest.skipIf(os.name == "nt", "GCC gcda profile generation is not supported by this MinGW Windows environment")
  def test_native_profile_generated_and_consumed(self):
   r=collect_native_profile(self.source,native_compiler="gcc" if shutil.which("gcc") else "cc")
   self.assertTrue(r["ok"]);self.assertGreater(r["profile_file_count"],0);self.assertTrue(r["profile_data_consumed"])
